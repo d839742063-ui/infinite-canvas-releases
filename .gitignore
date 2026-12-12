@@ -1,0 +1,39 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.pyo
+
+# 备份 / 临时文件
+.backup-*/
+*.bak
+*.bak-*
+*.part
+*.tmp
+*.zip
+
+# 大体积模型 / 权重 / 运行时资源
+tela-h3-lightweight/
+交付/
+central/data/
+central/selfsigned/
+selfsigned/
+*.safetensors
+*.gguf
+*.bin
+*.onnx
+
+# 证书与私钥（绝不入库）
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+
+# 工作记忆 / 内部记录
+.workbuddy/
+
+# IDE / 系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
