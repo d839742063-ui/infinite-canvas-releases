@@ -269,8 +269,6 @@ internal sealed class CanvasWindow : Form
     private readonly string profile;
     private readonly string smokeMarker;
     private readonly WebView2 view;
-    private RemoteCanvasWindow remoteCanvas;
-    private RemoteCanvasWindow remoteDevice;
     private readonly NotifyIcon trayIcon;
     private readonly ContextMenuStrip trayMenu;
     private readonly string clipboardDownloadPrefix = "canvas-clipboard-" + Guid.NewGuid().ToString("N") + "-";
@@ -356,7 +354,6 @@ internal sealed class CanvasWindow : Form
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.NavigationStarting += NavigationStarting;
             core.NewWindowRequested += NewWindowRequested;
-            core.WebMessageReceived += WebMessageReceived;
             core.DownloadStarting += DownloadStarting;
             core.NavigationCompleted += NavigationCompleted;
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
@@ -383,71 +380,6 @@ internal sealed class CanvasWindow : Form
             e.Cancel = true;
     }
 
-    private void WebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
-    {
-        Uri source;
-        if (!Uri.TryCreate(e.Source, UriKind.Absolute, out source) ||
-            source.GetLeftPart(UriPartial.Authority) != url.GetLeftPart(UriPartial.Authority) ||
-            source.AbsolutePath != "/index.html")
-            return;
-        string command;
-        try { command = e.TryGetWebMessageAsString(); }
-        catch (ArgumentException) { return; }
-        if (command == "canvas-close-remote-device")
-        {
-            PostToWindow(CloseRemoteDevice);
-            return;
-        }
-        if (command == null || command.Length > 650 || !command.StartsWith("canvas-open-device|", StringComparison.Ordinal))
-            return;
-        string[] parts = command.Split('|');
-        Uri target, portal;
-        if (parts.Length == 4 && TryRemoteOrigin(parts[1], out target) && TryRemoteOrigin(parts[2], out portal) &&
-            Regex.IsMatch(parts[3], @"\A[A-Za-z0-9_-]{43}\z"))
-            PostToWindow(() => OpenRemoteDevice(target, portal.GetLeftPart(UriPartial.Authority), parts[3]));
-    }
-
-    private static bool TryRemoteOrigin(string value, out Uri target)
-    {
-        return Uri.TryCreate(value, UriKind.Absolute, out target) && RemoteCanvasWindow.IsCanvasAddress(target) &&
-            target.AbsolutePath == "/" && target.Query.Length == 0 && target.Fragment.Length == 0;
-    }
-
-    private void OpenRemoteDevice(Uri target, string portal, string ticket)
-    {
-        if (remoteDevice == null || remoteDevice.IsDisposed)
-        {
-            var directory = Path.Combine(Path.GetDirectoryName(profile), "RemoteDevice");
-            remoteDevice = new RemoteCanvasWindow(directory, Icon, deviceWindow: true);
-            remoteDevice.GoToDevice(target, portal, ticket);
-            remoteDevice.Show();
-            return;
-        }
-        remoteDevice.GoToDevice(target, portal, ticket);
-        if (remoteDevice.WindowState == FormWindowState.Minimized) remoteDevice.WindowState = FormWindowState.Normal;
-        remoteDevice.Activate();
-    }
-
-    private void CloseRemoteDevice()
-    {
-        if (remoteDevice != null && !remoteDevice.IsDisposed) remoteDevice.Close();
-    }
-
-    private void ShowRemoteCanvas(Uri target)
-    {
-        if (remoteCanvas == null || remoteCanvas.IsDisposed)
-        {
-            var directories = Path.Combine(Path.GetDirectoryName(profile), "RemoteCanvas");
-            remoteCanvas = new RemoteCanvasWindow(directories, Icon);
-            if (target != null) remoteCanvas.GoToAccount(target);
-            remoteCanvas.Show();
-            return;
-        }
-        if (target != null) remoteCanvas.GoToAccount(target);
-        if (remoteCanvas.WindowState == FormWindowState.Minimized) remoteCanvas.WindowState = FormWindowState.Normal;
-        remoteCanvas.Activate();
-    }
-
     private void NewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs e)
     {
         e.Handled = true;
@@ -459,13 +391,9 @@ internal sealed class CanvasWindow : Form
             target.Host == "console.volcengine.com" || target.Host == "docs.volcengine.com");
         bool updateLink = target.Port == 443 && target.Host == "github.com" && target.Query.Length == 0 && target.Fragment.Length == 0 &&
             Regex.IsMatch(target.AbsolutePath, @"\A/[\w.-]+/[\w.-]+/releases/download/v?[0-9]+\.[0-9]+\.[0-9]+/[^/]+-Setup-Windows-x64\.exe\z");
-        if (RemoteCanvasWindow.IsCanvasAddress(target) && target.AbsolutePath == "/account" &&
-            target.Query.Length == 0 && target.Fragment.Length == 0)
-        {
-            PostToWindow(() => ShowRemoteCanvas(target));
-            return;
-        }
-        if (!arkLink && !updateLink) return;
+        bool hubLink = target.Host == "124.221.78.91" && target.Port == 8443 && target.AbsolutePath == "/" &&
+            target.Query.Length == 0 && target.Fragment.Length == 0;
+        if (!arkLink && !updateLink && !hubLink) return;
 
         PostToWindow(delegate
         {
@@ -758,8 +686,6 @@ internal sealed class CanvasWindow : Form
 
     private void WindowClosed(object sender, FormClosedEventArgs args)
     {
-        CloseRemoteDevice();
-        if (remoteCanvas != null && !remoteCanvas.IsDisposed) remoteCanvas.Close();
         trayIcon.Visible = false;
         trayIcon.Dispose();
         trayMenu.Dispose();

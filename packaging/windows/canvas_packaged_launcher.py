@@ -29,10 +29,7 @@ APP_DIR = Path(__file__).resolve().parent
 DESKTOP = APP_DIR / "InfiniteCanvas.exe"
 sys.path.insert(0, str(APP_DIR))
 from server import ApiNoRedirect, ApiProxyError, CanvasHandler
-from mobile.desktop_sharing import DesktopSharing, SharingError, SHARED_PORT
-from mobile.accounts import AccountError
-from mobile.central_account import CentralAccount
-from mobile.desktop_account import DesktopAccount
+from mobile.desktop_sharing import DesktopSharing, SharingError
 
 LOOPBACK = "127.0.0.1"
 PORTS = (8123, 8124)
@@ -47,39 +44,11 @@ UPDATE_PATH = "/_canvas/update"
 UPDATE_INSTALL_PATH = "/_canvas/update/install"
 UPDATE_PROGRESS_PATH = "/_canvas/update/progress"
 SHARE_SETTINGS_PATH = "/_canvas/share"
-REMOTE_ACCOUNT_PATH = "/_canvas/remote-account"
-CENTRAL_ACCOUNT_CONFIG = APP_DIR / "mobile" / "central-account.json"
-
-
-def make_remote_account(state_dir, sharing=None):
-    """按配置选择账号后端: central=中央账号, 其它/缺失=老的 ts.net 账号(回退)。"""
-    try:
-        settings = json.loads(CENTRAL_ACCOUNT_CONFIG.read_text(encoding="utf-8-sig"))
-        mode = settings.get("mode", "") if isinstance(settings, dict) else ""
-    except (OSError, ValueError):
-        mode = ""
-    if mode == "central":
-        # 注入公网地址回调: 被分享方靠它把自己的 ts.net 地址上报到中央供对方进门
-        public_origin = None
-        if sharing is not None:
-            def public_origin():
-                # 没装/没连 Tailscale 时 status() 会抛 SharingError(RuntimeError)。
-                # 这台电脑只是不能作为"被远程打开的一方", 不应影响账号登录和设备列表。
-                try:
-                    state = sharing.status(restore=False)
-                    public = state.get("public") or {}
-                    if public.get("enabled"):
-                        return (state.get("url") or public.get("url") or "").rstrip("/") or ""
-                except Exception:
-                    pass
-                return ""
-        return CentralAccount(state_dir, public_origin=public_origin)
-    return DesktopAccount()
 SHARED_ROUTE = re.compile(
-    r"/_shared/(?:status|workspace|client\.js|mobile\.css|assets/[A-Za-z0-9_-]{1,160}|jobs/[A-Za-z0-9_-]{1,128})"
+    r"/_shared/(?:status|workspace|client\.js|mobile\.css|(?:assets|uploads)/[A-Za-z0-9_-]{1,160}|jobs/[A-Za-z0-9_-]{1,128})"
 )
 SHARED_REQUEST_HEADERS = ("Content-Length", "Content-Type", "If-None-Match",
-                          "X-Canvas-Client", "X-Canvas-Kind", "X-Canvas-Name")
+                          "X-Canvas-Client", "X-Canvas-Kind", "X-Canvas-Name", "X-Canvas-Upload")
 SHARED_RESPONSE_HEADERS = ("Content-Length", "Content-Type", "Content-Disposition",
                            "Content-Security-Policy", "X-Canvas-Kind", "X-Canvas-Name", "X-Content-Type-Options")
 INSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\InfiniteCanvas"
@@ -90,6 +59,8 @@ RELEASE_TAG = re.compile(r"v?([0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6})")
 RELEASE_JSON_LIMIT = 512 * 1024
 RELEASE_INSTALLER_LIMIT = 128 * 1024 * 1024
 RELEASE_DIGEST = re.compile(r"sha256:([a-fA-F0-9]{64})")
+RELEASE_CACHE_PATH = STATE_DIR / ("release-cache-" + INSTALLATION + ".json")
+RELEASE_CACHE_MAX_AGE = 7 * 24 * 3600  # 缓存最多信任 7 天，避免陈旧版本误报
 
 
 class ReleaseDownloadRedirect(HTTPRedirectHandler):
@@ -146,13 +117,42 @@ def latest_release():
     filename = installer["name"]
     digest = RELEASE_DIGEST.fullmatch(installer.get("digest") or "") if isinstance(installer.get("digest"), str) else None
     notes = release.get("body")
-    return {
+    result = {
         "version": version,
         "downloadUrl": f"https://github.com/{UPDATE_REPOSITORY}/releases/download/{tag}/{quote(filename, safe='')}",
         "notes": notes.strip()[:2000] if isinstance(notes, str) else "",
         "sha256": digest.group(1).lower() if digest and installer["size"] <= RELEASE_INSTALLER_LIMIT else "",
         "size": installer["size"],
     }
+    remember_release(result)
+    return result
+
+
+def remember_release(release):
+    """Persist a successfully fetched release so update checks survive GitHub outages."""
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        payload = {"ts": time.time(), "release": release}
+        tmp = RELEASE_CACHE_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, RELEASE_CACHE_PATH)
+    except (OSError, ValueError, TypeError):
+        pass
+
+
+def cached_release():
+    """Return the last good release if it is recent enough, otherwise None."""
+    try:
+        payload = json.loads(RELEASE_CACHE_PATH.read_text(encoding="utf-8"))
+        ts = payload.get("ts")
+        release = payload.get("release")
+        if (isinstance(ts, (int, float)) and isinstance(release, dict) and
+                isinstance(release.get("version"), str) and
+                0 <= time.time() - float(ts) <= RELEASE_CACHE_MAX_AGE):
+            return release
+    except (OSError, ValueError, TypeError):
+        pass
+    return None
 
 
 def read_installed_version():
@@ -208,9 +208,9 @@ class InstalledHandler(CanvasHandler):
         host = self.headers.get("Host", "").lower()
         origin = self.headers.get("Origin")
         path = self.path.split("?", 1)[0]
-        proxy = path.startswith(("/comfy/", "/ark/", "/deepseek/")) or SHARED_ROUTE.fullmatch(path)
+        proxy = path.startswith(("/comfy/", "/ark/", "/deepseek/", "/tela/", "/tela-control/")) or SHARED_ROUTE.fullmatch(path)
         private = proxy or path in (STATUS_PATH, STOP_PATH, UPDATE_PATH, UPDATE_INSTALL_PATH, UPDATE_PROGRESS_PATH,
-                                    SHARE_SETTINGS_PATH, REMOTE_ACCOUNT_PATH)
+                                    SHARE_SETTINGS_PATH, "/_canvas/pool")
         if host not in hosts or (origin and origin not in {"http://" + item for item in hosts}):
             self.local_reply(403)
             return False
@@ -227,7 +227,7 @@ class InstalledHandler(CanvasHandler):
             super().log_message(format, *args)
 
     def local_reply(self, status, payload=None):
-        data = json.dumps(payload).encode("utf-8") if payload else b""
+        data = json.dumps(payload).encode("utf-8") if payload is not None else b""
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
@@ -239,10 +239,7 @@ class InstalledHandler(CanvasHandler):
     def do_GET(self):
         target = urlsplit(self.path)
         if target.path == SHARE_SETTINGS_PATH:
-            self.local_reply(200, self.server.sharing.status())
-            return
-        if target.path == REMOTE_ACCOUNT_PATH:
-            self.local_reply(200, self.server.remote_account.read())
+            self.local_reply(200, self.server.sharing.relay.status())
             return
         if SHARED_ROUTE.fullmatch(target.path):
             self.forward_shared("GET", target.path)
@@ -270,8 +267,11 @@ class InstalledHandler(CanvasHandler):
             try:
                 release = latest_release()
             except (OSError, ValueError, RecursionError, http.client.HTTPException):
-                self.local_reply(502, {"error": "暂时无法连接 GitHub 检查更新。"})
-                return
+                release = cached_release()
+                if release is None:
+                    self.local_reply(502, {"error": "暂时无法连接 GitHub 检查更新。"})
+                    return
+                # 网络异常但本地有最近的成功缓存，仍返回 200 让前端可以提示
             self.local_reply(200, {"latest": release})
             return
         if self.path != STATUS_PATH:
@@ -282,11 +282,21 @@ class InstalledHandler(CanvasHandler):
         self.local_reply(200, {"application": MARKER, "installation": INSTALLATION})
 
     def do_POST(self):
+        if self.path == "/_canvas/pool":
+            pool = self.server.sharing.relay.pool
+            if self.headers.get("Origin") or not hmac.compare_digest(pool.key.encode(), self.headers.get("X-Canvas-Pool", "").encode()):
+                self.local_reply(403, {"error":"请通过本机 MCP 调用"})
+                return
+            try:
+                data = json.loads(self.api_read_body("算力池", 32768))
+                self.local_reply(200, pool.tool(data["name"], data["args"]))
+            except ValueError as exc:
+                self.local_reply(400, {"error":str(exc)})
+            except (ApiProxyError, KeyError, TypeError, OSError):
+                self.local_reply(400, {"error":"请检查算力池参数与文件权限"})
+            return
         if self.path == SHARE_SETTINGS_PATH:
             self.change_sharing()
-            return
-        if self.path == REMOTE_ACCOUNT_PATH:
-            self.change_remote_account()
             return
         if self.path == UPDATE_INSTALL_PATH:
             self.install_update()
@@ -312,49 +322,49 @@ class InstalledHandler(CanvasHandler):
             data = json.loads(self.api_read_body("画布共享", 4096))
             if isinstance(data, dict) and "action" in data:
                 action = data.get("action")
-                if action == "set-public-code":
-                    self.local_reply(200, self.server.sharing.set_public_code(data.get("code")))
-                elif action == "reset-public-code":
-                    self.local_reply(200, self.server.sharing.reset_public_code())
-                else:
-                    self.local_reply(200, self.server.sharing.change_account(data))
-                return
-            if not isinstance(data, dict) or type(data.get("enabled")) is not bool:
-                self.local_reply(400, {"error": "缺少共享开关的状态。"})
-                return
-            mode = data.get("mode", "private")
-            if mode == "public":
-                state = self.server.sharing.set_public_enabled(data["enabled"])
-            elif mode == "private":
-                state = self.server.sharing.set_enabled(data["enabled"])
-            else:
-                self.local_reply(400, {"error": "无法识别共享方式。"})
-                return
-            self.local_reply(200, state)
+                if action == "pool-result":
+                    pool=self.server.sharing.relay.pool
+                    job=pool.records.get(str(data.get("job")))
+                    if not job or job["state"]!="completed":
+                        return self.local_reply(404)
+                    path=Path(job["result"])
+                    if not path.is_file() or path.resolve().parent!=pool.results.resolve() or path.stem!=job["id"]:
+                        return self.local_reply(404)
+                    with path.open("rb") as f:
+                        self.send_response(200)
+                        self.send_header("Content-Length",str(path.stat().st_size))
+                        self.send_header("Content-Type",self.guess_type(str(path)))
+                        self.send_header("Cache-Control","no-store")
+                        self.end_headers()
+                        shutil.copyfileobj(f,self.wfile)
+                    return
+                if action in ("pool-status","pool-save","pool-check"):
+                    pool=self.server.sharing.relay.pool
+                    try:
+                        self.local_reply(200,pool.devices() if action=="pool-check" else pool.settings(data))
+                    except ValueError as exc:
+                        self.local_reply(400,{"error":str(exc)})
+                    return
+                if isinstance(action, str) and action.startswith("relay-"):
+                    try:
+                        self.local_reply(200, self.server.sharing.relay.change(data))
+                    except (OSError, http.client.HTTPException):
+                        self.local_reply(503, {"error":"无法连接国内共享入口，请检查网络和服务器状态"})
+                    except ValueError as exc:
+                        self.local_reply(400, {"error":str(exc)})
+                    return
+                if action == "set-device-comfy":
+                    self.local_reply(200, self.server.sharing.set_device_comfy(data.get("baseUrl")))
+                    return
+            self.local_reply(400, {"error": "仅支持国内共享，请更新画布后重试。"})
         except ApiProxyError as error:
             self.local_reply(error.status, {"error": str(error)})
         except SharingError as error:
             self.local_reply(409, {"error": str(error)})
-        except AccountError as error:
-            self.local_reply(error.status, {"error": str(error)})
-        except (OSError, ValueError):
-            self.local_reply(500, {"error": "无法更新共享状态，请检查 Tailscale 和共享目录。"})
-
-    def change_remote_account(self):
-        if (self.headers.get("Sec-Fetch-Site") != "same-origin" or
-                self.headers.get_all("Origin") != ["http://" + self.headers.get("Host", "")]):
-            self.local_reply(403, {"error": "请从桌面端的共享设置操作。"})
-            return
-        try:
-            data = json.loads(self.api_read_body("远端画布账号", 4096))
-            if not isinstance(data, dict):
-                self.local_reply(400, {"error": "无法读取远端账号请求。"})
-                return
-            self.local_reply(200, self.server.remote_account.change(data))
-        except (ApiProxyError, AccountError) as error:
-            self.local_reply(error.status, {"error": str(error)})
-        except (OSError, ValueError):
-            self.local_reply(400, {"error": "无法读取远端账号请求。"})
+        except ValueError as error:
+            self.local_reply(400, {"error": str(error)})
+        except OSError:
+            self.local_reply(500, {"error": "无法更新共享状态，请检查共享目录。"})
 
     def do_PUT(self):
         target = urlsplit(self.path)
@@ -374,7 +384,12 @@ class InstalledHandler(CanvasHandler):
         self.forward_shared("PUT", target.path)
 
     def forward_shared(self, method, path):
-        connection = http.client.HTTPConnection(LOOPBACK, SHARED_PORT, timeout=20)
+        try:
+            workspace = self.server.sharing.ensure_local()
+        except SharingError as exc:
+            self.local_reply(503, {"error": str(exc)})
+            return
+        connection = http.client.HTTPConnection(LOOPBACK, workspace.server_port, timeout=20)
         sent = False
         try:
             connection.putrequest(method, path)
@@ -464,7 +479,6 @@ class InstalledServer(ThreadingHTTPServer):
         self.update_worker = None
         self.update_progress = None
         self.sharing = DesktopSharing(STATE_DIR.parent / "InfiniteCanvasMobilePreview")
-        self.remote_account = make_remote_account(STATE_DIR, self.sharing)
         super().__init__(*args)
 
     def server_bind(self):
@@ -541,9 +555,11 @@ def startup_lock():
 def start_server(port, key):
     server = InstalledServer((LOOPBACK, port), InstalledHandler)
     server.shutdown_key = key
+    if port:
+        server.sharing.relay.pool.start(server.server_port)
     worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
     worker.start()
-    if port and server.sharing.saved_state():
+    if port and server.sharing.relay.state.get("enabled"):
         threading.Thread(target=server.sharing.restore, daemon=True).start()
     return server, worker
 
@@ -563,6 +579,7 @@ def stop_server(server, worker):
     server.shutdown()
     worker.join(timeout=2)
     server.server_close()
+    server.sharing.relay.pool.stop.set()
     server.sharing.close()
 
 

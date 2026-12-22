@@ -1,20 +1,17 @@
 """Mobile entry for the shared Infinite Canvas workspace."""
 
 import argparse
-from dataclasses import dataclass, field, replace
-from html import escape
-import hmac
+from collections import OrderedDict
+import hashlib
 import http.client
-import ipaddress
 import json
 import mimetypes
 import os
 import re
-import secrets
 import shutil
 import socket
-import sqlite3
 import ssl
+import subprocess
 import sys
 import tempfile
 import threading
@@ -27,55 +24,21 @@ from pathlib import Path
 MOBILE = Path(__file__).resolve().parent
 ROOT = MOBILE.parent
 sys.path.insert(0, str(ROOT))
-from server import ApiNoRedirect, CanvasHandler, TAILSCALE_NETWORKS
-
-if __package__:
-    from .account_pages import central_mode as account_central_mode
-    from .account_pages import is_account_route, serve_account
-    from .accounts import AccountError, DESKTOP_EXCHANGE, EXCHANGE, PORTAL, SHARE_COOKIE
-    from .central_account import api_call as central_api, configured_origin as central_origin
-else:
-    from mobile.account_pages import central_mode as account_central_mode
-    from mobile.account_pages import is_account_route, serve_account
-    from mobile.accounts import AccountError, DESKTOP_EXCHANGE, EXCHANGE, PORTAL, SHARE_COOKIE
-    from mobile.central_account import api_call as central_api, configured_origin as central_origin
+from server import ApiNoRedirect, CanvasHandler, local_comfy
 
 WORKSPACE_LIMIT = 32 * 1024 * 1024
 MEDIA_LIMIT = 512 * 1024 * 1024
+UPLOAD_CHUNK = 1024 * 1024
+UPLOAD_ROUTE = re.compile(r"/_shared/uploads/([A-Za-z0-9_-]{1,160})")
+UPLOAD_HEADER = re.compile(r"([a-f0-9]{64}):([1-9][0-9]{0,9}):(?:probe|([0-9]{1,10}):([a-f0-9]{64}))")
 ASSET_ROUTE = re.compile(r"/_shared/assets/([A-Za-z0-9_-]{1,160})")
+THUMBNAIL_TOOL = MOBILE / "CanvasThumbnail.exe"
+PREVIEW_CACHE_BYTES = 12 * 1024 * 1024
 JOB_ROUTE = re.compile(r"/_shared/jobs/([A-Za-z0-9_-]{1,128})")
 COMFY_READ = re.compile(r"/comfy/(?:system_stats|queue|view|ws|history/[A-Za-z0-9_-]{1,128}|object_info/[^/]+)")
 COMFY_WRITE = {"/comfy/prompt", "/comfy/upload/image", "/comfy/interrupt", "/comfy/queue"}
+COMFY_TRANSFER = {"/comfy/transfer/start", "/comfy/transfer/status", "/comfy/transfer/cancel"}
 MEDIA_TYPE = re.compile(r"(?:image|video|audio)/[A-Za-z0-9.+-]{1,60}")
-FUNNEL_PREFIX = "/_canvas_funnel"
-SHARE_LOGIN = "/_shared/sign-in"
-CENTRAL_LOGIN = "/_shared/central-login"
-LOGIN_ROUTES = (SHARE_LOGIN, CENTRAL_LOGIN)
-SESSION_COOKIE = re.compile(r"(?:^|;\s*)" + SHARE_COOKIE + r"=([A-Za-z0-9_-]{1,100})(?=;|$)")
-COMFY_PREFIX = re.compile(r"(?:/[A-Za-z0-9._~-]+)*/?")
-LAN_NETWORKS = tuple(ipaddress.ip_network(value) for value in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fd00::/8"))
-
-
-@dataclass(frozen=True)
-class PublicAccess:
-    host: str
-    code: str
-    session: str
-    managed_session: str = field(default_factory=lambda: secrets.token_urlsafe(32))
-
-
-@dataclass(frozen=True)
-class CanvasSession:
-    share: str
-    account: str
-    portal: str
-    generate: bool
-    managed: bool
-    expires: float
-    checked_until: float
-    central: bool = False
-
-
 def json_bytes(data):
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
@@ -91,16 +54,82 @@ def atomic_write(path, data):
             pending.unlink(missing_ok=True)
 
 
+def asset_hashes(path):
+    # WebCrypto only hashes one buffer at a time. Compare a digest of the
+    # ordered chunk hashes, while also saving the ordinary SHA-256 for Comfy.
+    manifest, content = hashlib.sha256(), hashlib.sha256()
+    with path.open("rb") as stream:
+        while chunk := stream.read(UPLOAD_CHUNK):
+            manifest.update(hashlib.sha256(chunk).digest())
+            content.update(chunk)
+    return manifest.hexdigest(), content.hexdigest()
+
+
+def image_preview(path):
+    """Decode outside the server process. A missing codec must never hide the source."""
+    if not THUMBNAIL_TOOL.is_file():
+        return None
+    try:
+        result = subprocess.run(
+            [str(THUMBNAIL_TOOL), str(path.resolve())], stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=12,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    data = result.stdout
+    if result.returncode:
+        return None
+    if data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9"):
+        return "image/jpeg", data
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png", data
+    return None
+
+
 class Workspace:
     def __init__(self, data_root):
         self.lock = threading.Lock()
         self.jobs = {}
         self.assets = data_root / "assets"
         self.assets.mkdir(parents=True, exist_ok=True)
+        self.incoming = data_root / "incoming"
+        self.incoming.mkdir(parents=True, exist_ok=True)
+        self.upload_lock = threading.Lock()
+        self.preview_cache = OrderedDict()
+        self.preview_bytes = 0
+        self.preview_lock = threading.Lock()
+        # Duplicate requests for one image share a worker. Never hold the
+        # workspace lock while decoding an image or writing to the network.
+        self.preview_workers = [threading.Lock(), threading.Lock()]
+        self.sources = {}
+        self.next_cleanup = 0
+        self.clean_uploads()
         self.path = data_root / "workspace.json"
         self.current = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {
             "revision": 0, "workspace": None
         }
+
+    def preview(self, path, stat):
+        if stat.st_size <= 32 * 1024:
+            return None
+        key = (path.name, stat.st_ino, stat.st_size, stat.st_mtime_ns)
+        with self.preview_workers[hash(key) % len(self.preview_workers)]:
+            with self.preview_lock:
+                if key in self.preview_cache:
+                    self.preview_cache.move_to_end(key)
+                    return self.preview_cache[key]
+            result = image_preview(path)
+            if result and len(result[1]) >= stat.st_size:
+                result = None
+            with self.preview_lock:
+                self.preview_cache[key] = result
+                if result:
+                    self.preview_bytes += len(result[1])
+                while self.preview_bytes > PREVIEW_CACHE_BYTES or len(self.preview_cache) > 512:
+                    _, old = self.preview_cache.popitem(last=False)
+                    if old:
+                        self.preview_bytes -= len(old[1])
+            return result
 
     def commit(self, revision, workspace):
         with self.lock:
@@ -111,135 +140,88 @@ class Workspace:
             self.current = changed
             return changed["revision"]
 
+    def clean_uploads(self):
+        if self.next_cleanup > time.monotonic():
+            return
+        self.next_cleanup = time.monotonic() + 3600
+        for path in self.incoming.glob("*.part"):
+            try:
+                if re.fullmatch(r"[a-f0-9]{64}\.part", path.name) and path.stat().st_mtime < time.time() - 86400:
+                    path.unlink()
+            except OSError:
+                pass
+
+    def publish_asset(self, key, pending, meta):
+        with self.lock:
+            pending.replace(self.assets / (key + ".bin"))
+            atomic_write(self.assets / (key + ".json"), json_bytes(meta))
+        if "manifest" in meta:
+            self.sources[meta["manifest"]] = key
+
+    def reuse_asset(self, key, meta, total, manifest, pending):
+        # Asset IDs are immutable in the shared editor. Re-check the digest
+        # when importing an old project or reusing a file under another ID.
+        source = key if (self.assets / (key + ".bin")).exists() else self.sources.get(manifest, key)
+        file = self.assets / (source + ".bin")
+        try:
+            if file.stat().st_size != total:
+                return False
+            info = self.assets / (source + ".json")
+            stored = json.loads(info.read_text(encoding="utf-8"))
+            if not stored.get("manifest"):
+                stored["manifest"], stored["sha256"] = asset_hashes(file)
+                atomic_write(info, json_bytes(stored))
+            if stored["manifest"] != manifest:
+                return False
+            if source != key:
+                # A .part can be appended to after a crash, so never use
+                # a hard link to the original when staging the new ID.
+                shutil.copyfile(file, pending)
+                self.publish_asset(key, pending, {**meta, "manifest": manifest, "sha256": stored["sha256"]})
+            else:
+                self.sources[manifest] = key
+                pending.unlink(missing_ok=True)
+            return True
+        except FileNotFoundError:
+            return False
+
+    def accept_chunk(self, key, meta, total, manifest, offset, chunk):
+        # Only the local append/check is serialized, never the network read.
+        with self.upload_lock:
+            self.clean_uploads()
+            token = hashlib.sha256(f"{key}:{total}:{manifest}".encode()).hexdigest()
+            pending = self.incoming / (token + ".part")
+            if ((offset is None or not pending.exists()) and
+                    self.reuse_asset(key, meta, total, manifest, pending)):
+                return total
+            received = pending.stat().st_size if pending.exists() else 0
+            if received > total:
+                pending.unlink()
+                received = 0
+            if received != total and received % UPLOAD_CHUNK:
+                # A process exit or a full disk can leave a partial chunk.
+                received -= received % UPLOAD_CHUNK
+                with pending.open("r+b") as stream:
+                    stream.truncate(received)
+            if offset == received:
+                with pending.open("ab") as stream:
+                    stream.write(chunk)
+                received += len(chunk)
+            if received == total:
+                digest, sha256 = asset_hashes(pending)
+                if digest != manifest:
+                    pending.unlink(missing_ok=True)
+                    return None
+                self.publish_asset(key, pending, {**meta, "manifest": manifest, "sha256": sha256})
+            return received
+
 
 class MobileServer(ThreadingHTTPServer):
     def __init__(self, port, data_root, comfy_base):
-        self.settings_lock = threading.Lock()
-        self.remote_clients = set()
-        self.remote_access = ("", "")
-        self.public_clients = set()
-        self.public_access = None
-        self.canvas_sessions = {}
-        self.session_clients = {}
-        self.accounts = None
         self.workspace = Workspace(data_root)
-        self.comfy_base = comfy_base
-        self.shared_comfy_base = comfy_base
+        self.comfy_base = local_comfy(comfy_base)
+        self.shared_comfy_base = self.comfy_base
         super().__init__(("127.0.0.1", port), MobileHandler)
-
-    def set_remote_access(self, host="", owner=""):
-        access = (host.lower(), owner.lower())
-        with self.settings_lock:
-            if access == self.remote_access:
-                return
-            self.remote_access = access
-            self.disconnect(self.remote_clients)
-
-    def set_public_access(self, access=None):
-        with self.settings_lock:
-            if access is self.public_access:
-                return
-            self.public_access = access
-            self.canvas_sessions.clear()
-            self.session_clients.clear()
-            self.disconnect(self.public_clients)
-        if self.accounts:
-            self.accounts.set_origin("https://" + access.host if access else "")
-
-    def reset_public_session(self):
-        with self.settings_lock:
-            if self.public_access:
-                self.public_access = replace(self.public_access, session=secrets.token_urlsafe(32),
-                                             managed_session=secrets.token_urlsafe(32))
-                self.canvas_sessions.clear()
-                self.session_clients.clear()
-                self.disconnect(self.public_clients)
-
-    def open_canvas_session(self, access, grant, managed):
-        with self.settings_lock:
-            if access is not self.public_access:
-                return ""
-            now = time.monotonic()
-            self.canvas_sessions = {key: session for key, session in self.canvas_sessions.items() if session.expires > now}
-            if len(self.canvas_sessions) >= 128:
-                self.canvas_sessions.pop(next(iter(self.canvas_sessions)))
-            token = secrets.token_urlsafe(32)
-            share = grant.get("share", "")
-            central = bool(grant.get("central"))
-            self.canvas_sessions[token] = CanvasSession(share, grant.get("accountSession", ""),
-                                                       grant["portal"], grant.get("generate", True),
-                                                       bool(share or managed), now + 43200, now + 10, central)
-            return token
-
-    def revoke_sessions(self, identity, *, guest=False):
-        with self.settings_lock:
-            removed = {token for token, session in self.canvas_sessions.items()
-                       if (session.share if guest else session.account) == identity}
-            for token in removed:
-                self.canvas_sessions.pop(token)
-            connections = {connection for connection, token in self.session_clients.items() if token in removed}
-            self.disconnect(connections)
-
-    def authenticate_canvas_session(self, token, connection, access):
-        now = time.monotonic()
-        with self.settings_lock:
-            session = self.canvas_sessions.get(token)
-        if not session or session.expires <= now:
-            return None
-        if session.checked_until <= now:
-            if not session.central:
-                # 中央票据进门时已一次性核验并核销, 会话按本地有效期放行;
-                # 撤销只影响新的进门申请 (与公网访问码会话语义一致)
-                try:
-                    if session.share:
-                        self.accounts.check_guest(session.share)
-                    else:
-                        self.accounts.check_account_session(session.account)
-                except AccountError as error:
-                    if error.status == 401:
-                        self.revoke_sessions(session.share or session.account, guest=bool(session.share))
-                    return None
-                except (OSError, sqlite3.Error):
-                    return None
-        with self.settings_lock:
-            current = self.canvas_sessions.get(token)
-            if not current or self.public_access is not access:
-                return None
-            if current.checked_until <= now:
-                current = replace(current, checked_until=time.monotonic() + 10)
-                self.canvas_sessions[token] = current
-            self.session_clients[connection] = token
-            return current
-
-    @staticmethod
-    def disconnect(clients):
-        for connection in clients:
-            try:
-                connection.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-        clients.clear()
-
-    def register_remote(self, connection, access):
-        with self.settings_lock:
-            if access != self.remote_access:
-                return False
-            self.remote_clients.add(connection)
-            return True
-
-    def unregister_remote(self, connection):
-        with self.settings_lock:
-            self.remote_clients.discard(connection)
-            self.public_clients.discard(connection)
-            self.session_clients.pop(connection, None)
-
-    def register_public(self, connection, access):
-        with self.settings_lock:
-            if access is not self.public_access:
-                return False
-            self.public_clients.add(connection)
-            self.session_clients.pop(connection, None)
-            return True
 
 
 class MobileHandler(CanvasHandler):
@@ -247,10 +229,6 @@ class MobileHandler(CanvasHandler):
 
     def log_message(self, *_):
         pass
-
-    def finish(self):
-        self.server.unregister_remote(self.connection)
-        super().finish()
 
     def reply(self, status, body=b"", mime="application/json; charset=utf-8", headers=None):
         self.send_response(status)
@@ -266,66 +244,57 @@ class MobileHandler(CanvasHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        if getattr(self, "account_handoff", False):
-            referrer = "strict-origin-when-cross-origin"
-        else:
-            referrer = "same-origin" if getattr(self, "public_request", None) else "no-referrer"
-        self.send_header("Referrer-Policy", referrer)
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
         BaseHTTPRequestHandler.end_headers(self)
 
     def parse_request(self):
-        self.public_request = None
-        self.canvas_session = None
-        self.guest = None
         self.managed_comfy = False
-        self.account_handoff = False
         if not super().parse_request():
             return False
+        scope = getattr(self, "relay_prefix", "")
+        if scope:
+            # This handler class is only constructed by the authenticated TLS worker.
+            # Force one request, no loopback fallback for another device.
+            self.close_connection = True
+            if (not self.path.startswith(scope + "/") or
+                    self.headers.get_all("Host", []) != [self.relay_host] or
+                    self.headers.get_all("Origin", []) not in ([], ["https://" + self.relay_host]) or
+                    self.headers.get("Cookie") or self.headers.get("Transfer-Encoding")):
+                self.reply(403)
+                return False
+            self.path = self.path[len(scope):]
+            if (self.path.startswith(("//","/_canvas","/_account")) or
+                    urllib.parse.urlsplit(self.path).path in ("/_shared/sign-in", "/_shared/central-login")):
+                self.reply(403)
+                return False
+            self.managed_comfy = True
         target = urllib.parse.urlsplit(self.path)
         self.route = target.path
         port = self.server.server_port
         local_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
         host_values = self.headers.get_all("Host", [])
         host = host_values[0].lower() if len(host_values) == 1 else ""
-        access = self.server.remote_access
-        remote = bool(access[0]) and host == access[0]
-        login = self.headers.get_all("Tailscale-User-Login", [])
-        forwarded = self.headers.get_all("X-Forwarded-Host", [])
-        funnel = self.route == FUNNEL_PREFIX or self.route.startswith(FUNNEL_PREFIX + "/")
-        if funnel:
-            self.route = self.route[len(FUNNEL_PREFIX):] or "/"
-            self.path = self.route + ("?" + target.query if target.query else "")
-            if not self.authorize_public(host, forwarded):
-                return False
-            remote = False
-        local = host in local_hosts and not login and not forwarded
-        authorized = remote and len(login) == 1 and hmac.compare_digest(
-            login[0].lower().encode(), access[1].encode()
-        )
-        expected_origin = ("https://" if remote else "http://") + host
-        origins = self.headers.get_all("Origin", [])
-        same_origin = not origins or origins == [expected_origin]
-        if not funnel and (self.client_address[0] != "127.0.0.1" or not (local or authorized) or not same_origin or
-                           self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none")):
-            self.close_connection = True
-            self.reply(403, "请用与电脑相同的 Tailscale 账号打开画布。".encode(), "text/plain; charset=utf-8")
-            return False
-        if remote and not self.server.register_remote(self.connection, access):
+        if not scope and (
+                self.client_address[0] != "127.0.0.1" or host not in local_hosts or
+                self.headers.get_all("Origin", []) not in ([], ["http://" + host]) or
+                self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none") or
+                any(name.lower().startswith(("x-forwarded-", "tailscale-")) or name.lower() == "forwarded"
+                    for name in self.headers)):
             self.close_connection = True
             self.reply(403)
             return False
         if self.command in ("POST", "PUT"):
             lengths = self.headers.get_all("Content-Length", [])
             maximum = MEDIA_LIMIT
-            if self.route in LOGIN_ROUTES:
-                maximum = 512
-            elif funnel and is_account_route(self.route):
-                maximum = 4096
-            elif self.route == "/_shared/workspace":
+            if self.route == "/_shared/workspace":
                 maximum = WORKSPACE_LIMIT
+            elif UPLOAD_ROUTE.fullmatch(self.route):
+                maximum = UPLOAD_CHUNK
+            elif self.route in COMFY_TRANSFER and self.route != "/comfy/transfer/start":
+                maximum = 16 * 1024
             asset_write = bool(ASSET_ROUTE.fullmatch(self.route))
-            if (self.route.startswith("/_shared/") and not (funnel and self.route in LOGIN_ROUTES)
+            if (self.route.startswith("/_shared/")
                     and self.headers.get("X-Canvas-Client") != "1"):
                 self.close_connection = True
                 self.reply(403)
@@ -344,163 +313,8 @@ class MobileHandler(CanvasHandler):
                 return False
         return True
 
-    def authorize_public(self, host, forwarded):
-        access = self.server.public_access
-        origins = self.headers.get_all("Origin", [])
-        site = self.headers.get("Sec-Fetch-Site")
-        landing = self.command in ("GET", "HEAD") and self.route in ("/", "/index.html")
-        account = self.server.accounts and is_account_route(self.route)
-        selection = account and self.command == "POST" and self.route in (EXCHANGE, DESKTOP_EXCHANGE)
-        account_landing = account and self.command in ("GET", "HEAD") and self.route == PORTAL
-        if (not access or self.client_address[0] != "127.0.0.1" or host != access.host or
-                [value.lower() for value in forwarded] != [host] or
-                self.headers.get_all("X-Forwarded-Proto") != ["https"] or
-                (not selection and origins and origins != ["https://" + host]) or
-                (not (landing or account_landing or selection) and site not in (None, "same-origin", "none")) or
-                not self.server.register_public(self.connection, access)):
-            self.close_connection = True
-            self.reply(403)
-            return False
-        self.public_request = access
-        if account or (self.command == "POST" and self.route in LOGIN_ROUTES):
-            return True
-        cookies = SESSION_COOKIE.findall("; ".join(self.headers.get_all("Cookie", [])))
-        if len(cookies) == 1:
-            if hmac.compare_digest(cookies[0], access.session):
-                return True
-            if hmac.compare_digest(cookies[0], access.managed_session):
-                self.managed_comfy = True
-                return True
-            self.canvas_session = self.server.authenticate_canvas_session(cookies[0], self.connection, access)
-            if self.canvas_session:
-                self.managed_comfy = self.canvas_session.managed
-                if not self.canvas_session.share:
-                    return True
-                self.guest = self.canvas_session
-            if self.guest:
-                allowed = (
-                    not self.route.startswith(("/ark/", "/deepseek/")) and
-                    (self.command != "POST" or not self.route.startswith("/comfy/") or
-                     (self.guest.generate and self.route in ("/comfy/prompt", "/comfy/upload/image")))
-                )
-                if not allowed:
-                    self.close_connection = True
-                    self.reply(403, json_bytes({"error": "共享设备未授权此项生成或任务管理操作。"}))
-                return allowed
-        self.close_connection = True
-        if landing:
-            self.sign_in_page()
-        else:
-            self.reply(401, json_bytes({"error": "请打开共享网址并输入访问码。"}))
-        return False
-
-    def sign_in_page(self, invalid=False, account_error=""):
-        # 整套账号系统已停用：进门页只保留访问码，不再渲染任何账号登录入口。
-        message = '<p class="error" role="alert">访问码不正确。请复制电脑端当前的访问码。</p>' if invalid else ""
-        body = f"""<!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>登录共享画布</title>
-<style>
-*{{box-sizing:border-box}} body{{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px;
-background:#181818;color:#f1f1f1;font:16px system-ui,sans-serif}}
-main{{width:min(100%,380px);background:#222;border:1px solid #484848;border-radius:20px;padding:28px}}
-h1{{margin:0 0 8px;font-size:24px}} h2{{margin:0 0 10px;font-size:17px}} p{{color:#bcbcbc;line-height:1.55;margin:0 0 18px}}
-form{{display:grid;gap:8px;margin-bottom:8px}} label{{color:#bcbcbc;font-size:14px}}
-input,button{{width:100%;min-height:44px;border-radius:9px;font:inherit}}
-input{{border:1px solid #777;background:#141414;color:#fff;padding:10px}} button{{border:0;margin-top:6px;
-background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ffb7a1;margin:8px 0}}
-.or{{text-align:center;color:#888;margin:16px 0}}
-</style>
-<main><h1>登录共享画布</h1>
-<p>在电脑端打开「共享设置」，复制公网共享的访问码。</p>
-<form action="{SHARE_LOGIN}" method="post"><label for="code">访问码</label>
-<input id="code" name="code" type="password" autocomplete="off" autocapitalize="off" maxlength="64" required>
-{message}<button type="submit">进入画布</button></form></main></html>
-"""
-        self.reply(401 if invalid else 200, body.encode("utf-8"), "text/html; charset=utf-8",
-                   {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'"})
-
-    def sign_in(self):
-        access = self.public_request
-        expected = "https://" + access.host
-        if self.headers.get_all("Origin") != [expected] or self.headers.get_content_type() != "application/x-www-form-urlencoded":
-            self.close_connection = True
-            self.reply(403)
-            return
-        try:
-            supplied = urllib.parse.parse_qs(self.rfile.read(self.body_size).decode("utf-8", "replace"),
-                                             max_num_fields=4)
-        except ValueError:
-            self.reply(400)
-            return
-        codes = supplied.get("code", [])
-        if len(codes) != 1 or not hmac.compare_digest(codes[0].strip().encode(), access.code.encode()):
-            self.sign_in_page(invalid=True)
-            return
-        self.enter_canvas("Strict")
-
-    def central_sign_in(self):
-        """中央账号登录: 拿账号密码向中央服务验证, 通过后建中央画布会话。"""
-        access = self.public_request
-        expected = "https://" + access.host
-        if (not account_central_mode() or self.headers.get_all("Origin") != [expected]
-                or self.headers.get_content_type() != "application/x-www-form-urlencoded"):
-            self.close_connection = True
-            self.reply(403)
-            return
-        try:
-            supplied = urllib.parse.parse_qs(self.rfile.read(self.body_size).decode("utf-8", "replace"),
-                                             max_num_fields=4)
-        except ValueError:
-            self.reply(400)
-            return
-        usernames, passwords = supplied.get("username", []), supplied.get("password", [])
-        if len(usernames) != 1 or len(passwords) != 1:
-            self.sign_in_page(account_error="请输入账号和密码。")
-            return
-        try:
-            central_api(central_origin(), "/api/login",
-                        {"username": usernames[0].strip(), "password": passwords[0]})
-        except AccountError as error:
-            if error.status in (401, 429):
-                self.sign_in_page(account_error="账号或密码错误，请重试。")
-            else:
-                self.sign_in_page(account_error="中央账号服务暂时不可用，请稍后重试。")
-            return
-        except (OSError, ValueError):
-            self.sign_in_page(account_error="无法连接中央账号服务，请稍后重试。")
-            return
-        # 与访问码模式保持一致: 完整画布权限(可生图), 不走托管 comfy
-        grant = {"portal": expected, "central": True, "generate": True}
-        self.enter_canvas("Strict", grant, managed=False)
-
-    def enter_canvas(self, same_site, grant=None, managed=False):
-        access = self.public_request
-        if access is not self.server.public_access:
-            self.close_connection = True
-            self.reply(403)
-            return
-        if grant:
-            token = self.server.open_canvas_session(access, grant, managed)
-        elif managed:
-            token = access.managed_session
-        else:
-            token = access.session
-        if not token:
-            self.reply(403)
-            return
-        cookie = f"{SHARE_COOKIE}={token}; Path=/; Secure; HttpOnly; SameSite={same_site}"
-        self.reply(303, headers={"Location": "/", "Set-Cookie": cookie})
-
-    def portal_link(self):
-        if self.public_request and self.server.accounts:
-            origin = self.canvas_session.portal if self.canvas_session else self.server.accounts.portal_origin()
-            if origin:
-                return escape(origin + PORTAL, quote=True)
-        return ""
-
     def api_same_origin(self):
-        # parse_request already checked the loopback or authenticated Serve origin.
+        # parse_request already checked the loopback or authenticated hub origin.
         return True
 
     def page(self):
@@ -512,17 +326,19 @@ background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ff
             '<link rel="stylesheet" href="/_shared/mobile.css">\n'
             '<script src="/_shared/client.js"></script>'
         )
+        scope = getattr(self, "relay_prefix", "")
+        if scope:
+            resources = resources.replace('="/_shared/', '="' + scope + '/_shared/')
+            # The static manifest has an unscoped start URL.
+            resources = resources.split("\n", 1)[1]
         raw = raw.replace("</head>", resources + "\n</head>", 1)
         raw = re.sub(r'(<p id="coverVersion" class="cover-version">)版本\s+', r'\g<1>移动预览版 ', raw, count=1)
         raw = raw.replace("按项目独立保存，所有内容都留在你的电脑上。", "项目和素材保存在这台电脑，手机、平板和电脑同步编辑。", 1)
-        # 整套账号系统已停用：封面不再渲染"切换电脑"私网账号入口。
         self.reply(200, raw.encode("utf-8"), "text/html; charset=utf-8")
 
     def do_GET(self):
         path = self.route
-        if self.public_request and self.server.accounts and is_account_route(path):
-            serve_account(self)
-        elif path in ("/", "/index.html"):
+        if path in ("/", "/index.html"):
             self.page()
         elif path == "/_shared/workspace":
             workspace = self.server.workspace.current
@@ -533,9 +349,7 @@ background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ff
         elif path == "/_shared/status":
             self.reply(200, json_bytes({"application": "infinite-canvas-mobile-v1",
                                         "comfyBase": self.server.shared_comfy_base if self.managed_comfy else self.server.comfy_base,
-                                        "comfyManaged": self.managed_comfy,
-                                        "guest": bool(self.guest),
-                                        "publicHost": self.server.remote_access[0]}))
+                                        "comfyManaged": self.managed_comfy}))
         elif asset := ASSET_ROUTE.fullmatch(path):
             self.get_asset(asset[1])
         elif COMFY_READ.fullmatch(path):
@@ -566,18 +380,15 @@ background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ff
             self.reply(200, resource.read_bytes(), mime or "application/octet-stream")
 
     def do_HEAD(self):
-        if self.route in ("/", "/index.html", PORTAL) or ASSET_ROUTE.fullmatch(self.route):
+        if self.route in ("/", "/index.html") or ASSET_ROUTE.fullmatch(self.route):
             self.do_GET()
         else:
             self.reply(404)
 
     def do_POST(self):
-        if self.public_request and self.server.accounts and is_account_route(self.route):
-            serve_account(self)
-        elif self.route == SHARE_LOGIN and self.public_request:
-            self.sign_in()
-        elif self.route == CENTRAL_LOGIN and self.public_request:
-            self.central_sign_in()
+        if self.route in COMFY_TRANSFER:
+            if self.route != "/comfy/transfer/start" or self.bind_comfy():
+                self.comfy_transfer()
         elif self.route in COMFY_WRITE:
             if self.bind_comfy():
                 self.proxy("POST")
@@ -591,6 +402,8 @@ background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ff
         try:
             if asset := ASSET_ROUTE.fullmatch(self.route):
                 self.put_asset(asset[1])
+            elif upload := UPLOAD_ROUTE.fullmatch(self.route):
+                self.put_chunk(upload[1])
             elif self.route == "/_shared/workspace":
                 payload = json.loads(self.rfile.read(self.body_size))
                 workspace = payload["workspace"]
@@ -623,25 +436,16 @@ background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ff
         if self.managed_comfy:
             base = self.server.shared_comfy_base
         try:
+            base = local_comfy(base)
             parsed = urllib.parse.urlsplit(base)
             port = parsed.port or (443 if parsed.scheme == "https" else 80)
-            if (parsed.scheme not in ("http", "https") or not parsed.hostname or not port or parsed.username or parsed.password or
-                    parsed.query or parsed.fragment or not COMFY_PREFIX.fullmatch(parsed.path) or
-                    any(segment in (".", "..") for segment in parsed.path.split("/"))):
-                raise ValueError("请填写有效的 ComfyUI 服务地址")
-            addresses = socket.getaddrinfo(parsed.hostname, port, type=socket.SOCK_STREAM)
-            self.comfy_ips = tuple(dict.fromkeys(record[4][0] for record in addresses if self.allowed_comfy_ip(
-                ipaddress.ip_address(record[4][0]), port, parsed.scheme, base
-            )))
-            if not self.comfy_ips:
-                raise ValueError("请使用 Tailscale、局域网地址或带 HTTPS 的公网服务地址")
-        except (ValueError, UnicodeError) as error:
+            if (base != self.server.comfy_base and not self.managed_comfy and
+                    port not in (8000, 8188, 8189) and not 18000 <= port <= 18999):
+                raise ValueError("请在电脑端配置本机 ComfyUI 端口")
+            self.comfy_ips = (parsed.hostname,)
+        except ValueError as error:
             self.close_connection = True
             self.json_error(400, {"error": str(error)})
-            return False
-        except OSError:
-            self.close_connection = True
-            self.json_error(502, {"error": "共享电脑无法解析这个 ComfyUI 地址"})
             return False
         for name in list(self.headers):
             if name.lower().startswith(("tailscale-", "x-forwarded-")) or name.lower() in (
@@ -650,18 +454,6 @@ background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ff
                 del self.headers[name]
         self.headers["X-Comfy-Base"] = base
         return True
-
-    def allowed_comfy_ip(self, address, port, scheme, base):
-        if getattr(address, "ipv4_mapped", None):
-            address = address.ipv4_mapped
-        if address.is_loopback:
-            return (base == self.server.comfy_base or (self.managed_comfy and base == self.server.shared_comfy_base)
-                    or port in (8000, 8188, 8189) or 18000 <= port <= 18999)
-        if address.is_link_local or address.is_multicast or address.is_unspecified:
-            return False
-        if any(address in network for network in TAILSCALE_NETWORKS + LAN_NETWORKS):
-            return True
-        return scheme == "https" and address.is_global
 
     def open_comfy_http(self, request, timeout):
         def pin(connection_type):
@@ -721,15 +513,61 @@ background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ff
                     shared.jobs[job] = (client, now + 45)
         self.reply(204 if granted else 409)
 
-    def put_asset(self, key):
-        directory = self.server.workspace.assets
+    def asset_info(self):
         name = urllib.parse.unquote(self.headers.get("X-Canvas-Name", "素材"))[:512]
         mime = self.headers.get_content_type()
         kind = self.headers.get("X-Canvas-Kind", "")
         if kind not in ("image", "video", "audio") or not MEDIA_TYPE.fullmatch(mime) or not mime.startswith(kind + "/"):
             self.close_connection = True
             self.reply(415)
+            return None
+        return {"name": name, "mime": mime, "kind": kind}
+
+    def put_chunk(self, key):
+        meta = self.asset_info()
+        if not meta:
             return
+        header = UPLOAD_HEADER.fullmatch(self.headers.get("X-Canvas-Upload", ""))
+        if not header:
+            raise ValueError("invalid chunk header")
+        manifest, size, start, digest = header.groups()
+        total = int(size)
+        if total > MEDIA_LIMIT:
+            self.close_connection = True
+            self.reply(413)
+            return
+        # Probes carry a single byte to accommodate gateways which strip
+        # Content-Length on an empty PUT. All writes remain same-origin.
+        offset = None if start is None else int(start)
+        if offset is None:
+            if self.body_size != 1:
+                raise ValueError("invalid probe")
+        elif (offset >= total or offset % UPLOAD_CHUNK or
+              self.body_size != min(total - offset, UPLOAD_CHUNK)):
+            raise ValueError("invalid chunk range")
+        old_timeout = self.connection.gettimeout()
+        try:
+            self.connection.settimeout(60)
+            chunk = self.rfile.read(self.body_size)
+        finally:
+            self.connection.settimeout(old_timeout)
+        if len(chunk) != self.body_size:
+            raise ValueError("incomplete chunk")
+        if digest and hashlib.sha256(chunk).hexdigest() != digest:
+            self.reply(422)
+            return
+        result = self.server.workspace.accept_chunk(key, meta, total, manifest, offset, chunk)
+        if result is None:
+            self.reply(422)
+            return
+        self.reply(200, json_bytes({"offset": result}))
+
+    def put_asset(self, key):
+        meta = self.asset_info()
+        if not meta:
+            return
+        shared = self.server.workspace
+        directory = shared.assets
         with tempfile.NamedTemporaryFile(dir=directory, delete=False) as stream:
             pending = Path(stream.name)
             try:
@@ -741,9 +579,8 @@ background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ff
                     stream.write(chunk)
                     remaining -= len(chunk)
                 stream.close()
-                with self.server.workspace.lock:
-                    atomic_write(directory / (key + ".json"), json_bytes({"name": name, "mime": mime, "kind": kind}))
-                    pending.replace(directory / (key + ".bin"))
+                with shared.upload_lock:
+                    shared.publish_asset(key, pending, meta)
             finally:
                 pending.unlink(missing_ok=True)
         self.reply(204)
@@ -758,9 +595,21 @@ background:#eee;color:#161616;font-weight:650;cursor:pointer}} .error{{color:#ff
                 self.reply(404)
                 return
         with content:
+            stat = os.fstat(content.fileno())
+            if meta["kind"] == "image" and urllib.parse.urlsplit(self.path).query == "preview=640":
+                preview = self.server.workspace.preview(Path(content.name), stat)
+                if preview:
+                    mime, data = preview
+                    self.reply(200, data, mime, {
+                        "X-Canvas-Preview": "640", "X-Canvas-Kind": "image",
+                        "X-Canvas-Name": urllib.parse.quote(meta["name"]),
+                        "Content-Disposition": "attachment",
+                        "Content-Security-Policy": "default-src 'none'; sandbox",
+                    })
+                    return
             self.send_response(200)
             self.send_header("Content-Type", meta["mime"])
-            self.send_header("Content-Length", str(os.fstat(content.fileno()).st_size))
+            self.send_header("Content-Length", str(stat.st_size))
             self.send_header("X-Canvas-Name", urllib.parse.quote(meta["name"]))
             self.send_header("X-Canvas-Kind", meta["kind"])
             self.send_header("Content-Disposition", "attachment")
@@ -778,17 +627,8 @@ def run():
     parser.add_argument("--port", type=int, default=8125)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--comfy", default="http://127.0.0.1:8188")
-    parser.add_argument("--public-host", default=os.environ.get("CANVAS_MOBILE_PUBLIC_HOST", ""))
-    parser.add_argument("--owner", default=os.environ.get("CANVAS_MOBILE_OWNER", ""))
     args = parser.parse_args()
-    upstream = urllib.parse.urlsplit(args.comfy)
-    if (upstream.scheme not in ("http", "https") or not upstream.hostname or upstream.username or upstream.password or
-            not COMFY_PREFIX.fullmatch(upstream.path) or upstream.query or upstream.fragment):
-        parser.error("--comfy needs an HTTP or HTTPS service URL, for example http://127.0.0.1:8188")
-    if bool(args.public_host) != bool(args.owner):
-        parser.error("both the Tailscale host and owner login are required for remote access")
-    with MobileServer(args.port, args.data, args.comfy.rstrip("/")) as server:
-        server.set_remote_access(args.public_host, args.owner)
+    with MobileServer(args.port, args.data, args.comfy) as server:
         print(f"Mobile canvas on http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()
 

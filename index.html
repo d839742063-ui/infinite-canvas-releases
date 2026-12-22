@@ -82,6 +82,13 @@
   .native-share-section { display: grid; gap: 9px; }
   .native-share-section + .native-share-section { border-top: 1px solid #444; padding-top: 15px; }
   .native-share-section [hidden] { display: none; }
+  #poolPanel summary { font-weight: 600; cursor: pointer; padding: 4px 0; }
+  #poolForm label.pool-toggle { display:flex; gap:7px; align-items:center; color:var(--ink); font-size:13px; }
+  #poolForm input[type=checkbox] { margin:0; min-height:auto; width:16px; height:16px; accent-color:#eee; }
+  #poolForm textarea { background:#181818; color:inherit; border:1px solid #555; border-radius:9px; padding:9px; resize:vertical; font:12px/1.6 Consolas,monospace; width:100%; }
+  #poolForm fieldset { border:1px solid #424242; margin:0; min-width:0; padding:12px; border-radius:12px; display:grid; gap:9px; }
+  #poolPanel output { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }
+  #poolJobs { display:grid; gap:6px; font-size:12px; }
   .native-account-options, .native-account-form { display: grid; gap: 8px; }
   .native-account-options > details { background: #191919; padding: 8px 10px; border-radius: 9px; }
   .native-account-options summary { cursor: pointer; font-size: 13px; }
@@ -90,8 +97,6 @@
   .native-account-form :is(input,select) { min-width: 0; min-height: 33px; padding: 0 8px; color: var(--ink); background: #272727; border: 1px solid #555; border-radius: 8px; }
   .native-account-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .native-remote-credentials { display: grid; gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
-  #nativeRemotePanel { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid #444; border-radius: 10px; background: #1b1b1b; }
-  #nativeRemoteIdentity { min-width: 0; overflow-wrap: anywhere; }
   .native-share-switch {
     flex: none; position: relative; width: 43px; height: 24px; border: 1px solid #6b6b6b;
     border-radius: 20px; background: #353535;
@@ -1182,9 +1187,38 @@
   .crop-handle[data-crop-handle="nw"], .crop-handle[data-crop-handle="se"] { cursor: nwse-resize; }
   .crop-handle[data-crop-handle="ne"], .crop-handle[data-crop-handle="sw"] { cursor: nesw-resize; }
   .crop-editor .outpaint-controls input { width: 78px; }
+  #canvasTransfers {
+    position: fixed; z-index: 235; right: max(16px, env(safe-area-inset-right));
+    bottom: max(20px, env(safe-area-inset-bottom)); width: min(334px, calc(100vw - 32px));
+    border-radius: 17px; background: #202020; color: #f1f1f1; border: 1px solid #404040;
+    box-shadow: 0 8px 32px #0005; font-size: 12px; font-variant-numeric: tabular-nums;
+  }
+  #canvasTransfers[hidden], #canvasTransfers [hidden] { display: none; }
+  #canvasTransfers button { cursor: pointer; color: inherit; background: none; font: inherit; border: 0; }
+  #transferFold { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; }
+  #transferFold b { font-size: 13px; }
+  #transferFold span, .tx-detail, .tx-note { color: #bdbdbd; }
+  #transferList { max-height: min(42vh, 340px); overflow: auto; overscroll-behavior: contain; }
+  .tx-row { padding: 9px 15px 13px; border-top: 1px solid #383838; }
+  .tx-head { display: flex; gap: 8px; align-items: center; }
+  .tx-name { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; flex: 1; }
+  #canvasTransfers .tx-action { background: #343434; padding: 5px 10px; border-radius: 8px; }
+  #canvasTransfers .tx-action:hover { background: #484848; }
+  .tx-track { margin: 8px 0; height: 4px; border-radius: 4px; background: #454545; overflow: hidden; }
+  .tx-progress { height: 100%; background: #ebebeb; border-radius: inherit; transition: width .15s linear; }
+  .tx-note,.tx-detail { line-height: 1.6; overflow-wrap: anywhere; }
+  .tx-row[data-state="done"] .tx-progress { background: #8dd5ab; }
+  .tx-row[data-state="error"] .tx-note, .tx-row[data-state="retrying"] .tx-note { color: #ffcb90; }
+  @media (pointer: coarse) { #canvasTransfers .tx-action { min-height: 36px; } }
 </style>
 </head>
 <body>
+<aside id="canvasTransfers" hidden aria-label="素材传输">
+  <button id="transferFold" type="button" aria-expanded="true" aria-controls="transferList">
+    <b>素材传输</b><small id="transferLine"></small><span></span>
+  </button>
+  <div id="transferList"></div>
+</aside>
 <section id="coverView" class="view">
   <div class="cover-orbit"></div>
   <div class="cover-inner">
@@ -1204,7 +1238,7 @@
   </div>
   <div class="cover-release">
     <button id="checkCanvasUpdates" class="btn" type="button" hidden>检查更新</button>
-    <p id="coverVersion" class="cover-version">版本 2.1.9</p>
+    <p id="coverVersion" class="cover-version">版本 2.4.1</p>
   </div>
 </section>
 
@@ -1419,110 +1453,74 @@
     <button id="nativeShareClose" class="inspector-close" type="button" aria-label="关闭共享设置">×</button>
   </div>
   <div class="native-share-panel">
-    <div class="native-share-section">
+    <div class="native-share-section" id="hubSection">
       <div class="native-share-row">
-        <div><strong>公网共享</strong><p id="nativePublicState" class="native-share-state" role="status"></p></div>
-        <button id="nativePublicSwitch" class="native-share-switch" type="button" role="switch"
-                aria-label="公网共享" aria-checked="false" disabled></button>
+        <div><strong>国内共享</strong><p class="native-share-state" role="status" id="hubState">读取设备状态中…</p></div>
+        <button id="hubSwitch" class="native-share-switch" type="button" role="switch" aria-label="国内共享" aria-checked="false" hidden></button>
       </div>
-      <div id="nativePublicAddress" class="native-share-url" hidden>
-        <input id="nativePublicUrl" type="text" aria-label="公网网址" readonly spellcheck="false" />
-        <button id="nativePublicCopy" class="btn" type="button">复制网址</button>
-      </div>
-      <div id="nativePublicCredentials" class="native-share-url" hidden>
-        <input id="nativePublicCode" type="text" aria-label="公网访问码" spellcheck="false" maxlength="32" autocomplete="off" />
-        <button id="nativePublicCopyCode" class="btn" type="button">复制</button>
-        <button id="nativePublicSaveCode" class="btn" type="button">保存</button>
-        <button id="nativePublicResetCode" class="btn" type="button">重置</button>
-      </div>
-      <p class="native-share-hint">手机或 iPad 用浏览器打开网址并输入访问码。可自定义访问码（6–32 位字母、数字或 - _），保存后立即生效，已登录的设备需用新码重新进入；重置会随机生成一个新码。</p>
-    </div>
-    <div class="native-share-section">
-      <div hidden>
-      <div class="native-share-row"><strong>画布账号与电脑</strong></div>
-      <div id="nativeRemotePanel">
-        <div class="native-share-row">
-          <strong id="nativeRemoteIdentity">画布账号登录</strong>
-          <button id="nativeRemoteLogout" class="btn" type="button" hidden>退出登录</button>
+      <form id="hubForm" class="native-account-form" hidden>
+        <div class="native-remote-credentials">
+          <label>画布账号<input name="user" autocomplete="username" minlength="3" maxlength="32" required placeholder="至少 3 个字符"></label>
+          <label>密码<input name="password" autocomplete="current-password" type="password" minlength="10" maxlength="128" required placeholder="至少 10 个字符"></label>
         </div>
-        <p id="nativeRemoteStatus" class="native-share-state" role="status"></p>
-        <form id="nativeRemoteLogin" class="native-account-form" autocomplete="off">
-          <div class="native-remote-credentials">
-            <label>画布账号<input name="username" maxlength="32" spellcheck="false" required /></label>
-            <label>密码<input type="password" name="password" maxlength="128" required /></label>
-          </div>
-          <button class="btn accent" type="submit">登录账号</button>
-        </form>
-        <details id="nativeRemoteRegisterBox">
-          <summary>没有账号？在这里注册</summary>
-          <form id="nativeRemoteRegister" class="native-account-form" autocomplete="off">
-            <label>画布账号<input name="username" maxlength="32" pattern="[A-Za-z0-9_][A-Za-z0-9_.\-]{2,31}" spellcheck="false" required /></label>
-            <label>密码（至少 12 位）<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
-            <label>邀请码<input name="invite" maxlength="24" spellcheck="false" required /></label>
-            <button class="btn" type="submit">注册并接入本机</button>
-          </form>
-        </details>
-        <form id="nativeRemoteDevices" class="native-account-form" hidden>
-          <label>选择设备<select name="device" required></select></label>
-          <div class="native-account-actions">
-            <button id="nativeRemoteOpenDevice" class="btn accent" type="submit">进入画布</button>
-            <button id="nativeRemoteRefresh" class="btn" type="button">刷新设备</button>
-          </div>
-        </form>
-        <div id="nativeRemoteManage" hidden>
-          <details>
-            <summary>我的电脑（改名 / 解绑）</summary>
-            <div id="nativeRemoteDeviceList" class="native-account-form"></div>
-          </details>
-          <details>
-            <summary>分享设备给别人</summary>
-            <form id="nativeRemoteShareForm" class="native-account-form" autocomplete="off">
-              <label>选择设备<select name="device_id" required></select></label>
-              <label>对方账号<input name="username" maxlength="32" spellcheck="false" required /></label>
-              <button class="btn" type="submit">分享给该账号</button>
-            </form>
-            <div id="nativeRemoteSharesOut" class="native-account-form"></div>
-          </details>
-        </div>
-      </div>
-      </div>
-      <div id="nativeLegacyAccount" hidden>
-      <div class="native-share-row">
-        <div><strong>本机托管与绑定</strong><p id="nativeAccountState" class="native-share-state" role="status"></p></div>
-      </div>
-      <div id="nativeAccountEndpoint" class="native-share-url" hidden>
-        <input id="nativeAccountUrl" type="text" aria-label="账号入口网址" readonly spellcheck="false" />
-        <button id="nativeAccountCopy" class="btn" type="button">复制入口</button>
+        <label>这台电脑的名称<input name="name" maxlength="40" required></label>
+        <label id="hubInvite" hidden>一次性邀请码<input name="invite" autocomplete="off" maxlength="32" placeholder="由中转服务器管理员提供"></label>
+        <p class="native-share-hint" id="hubTip">请仅绑定自己的电脑。登录会共享项目和素材，默认同时启动 MiaoBot 接单，允许同账号电脑使用本机 ComfyUI。</p>
+        <div class="native-account-actions"><button id="hubSubmit" class="btn accent">登录并开启共享</button><button type="button" class="btn" id="hubMode">注册新账号</button></div>
+      </form>
+      <div class="native-share-url" id="hubAddress" hidden>
+        <input id="hubUrl" type="text" aria-label="统一设备入口" readonly>
+        <button id="hubCopy" type="button" class="btn">复制入口</button>
       </div>
       <div class="native-account-actions">
-        <a id="nativeAccountOpen" class="btn" target="_blank" rel="noopener noreferrer" hidden>打开账号入口</a>
-        <button id="nativeAccountUnbind" class="btn" type="button" data-account-action hidden>解除绑定</button>
-        <button id="nativeAccountReset" class="btn" type="button" data-account-action hidden>更换本机账号</button>
+        <a id="hubOpen" class="btn" hidden target="_blank" rel="noopener noreferrer">登录并选择远程电脑 ↗</a>
       </div>
-      <div id="nativeAccountSetup" class="native-account-options" hidden>
-        <details>
-          <summary>创建画布账号</summary>
-          <form id="nativeAccountCreate" class="native-account-form" autocomplete="off">
-            <p class="native-share-hint">在一台经常开机的电脑创建账号，手机从这台电脑登录并选择设备。</p>
-            <label>电脑名称<input name="name" maxlength="48" placeholder="留空使用电脑名" /></label>
-            <label>账号<input name="username" maxlength="32" pattern="[A-Za-z0-9_][A-Za-z0-9_.\-]{2,31}" spellcheck="false" required /></label>
-            <label>密码<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
-            <p class="native-share-hint">账号使用英文、数字或 - _ .，密码至少 12 个字符。</p>
-            <button class="btn" type="submit" data-account-action>创建账号</button>
+      <p class="native-share-hint">远程访问统一经国内服务器转发。项目和素材保存在电脑上，服务器保留账号及设备绑定信息。</p>
+      <div class="native-share-row" id="hubBound" hidden>
+        <p class="native-share-hint">关闭共享后，这台电脑将停止接收远程请求。</p>
+        <button type="button" class="btn" id="hubLogout">退出并解绑</button>
+      </div>
+      <p class="native-share-state error" id="hubError" role="alert" hidden></p>
+    </div>
+    <div class="native-share-section">
+      <details id="poolPanel">
+        <summary>MiaoBot 算力池 <span class="native-share-hint" id="hubPoolStatus" role="status"></span></summary>
+        <p class="native-share-hint" id="hubPoolNotice"></p>
+        <details id="hubResync" hidden>
+          <summary>同步已登录的电脑</summary>
+          <form id="hubSyncForm" class="native-account-form">
+            <p class="native-share-hint">旧版升级或首次登录时其他电脑离线，可在两端在线后验证一次。密码不会保存。</p>
+            <div class="native-share-url"><input type="password" aria-label="验证当前画布账号密码" name="password" placeholder="当前画布账号密码" autocomplete="off" required minlength="10" maxlength="128"><button class="btn">同步电脑</button></div>
           </form>
         </details>
-        <details>
-          <summary>绑定电脑</summary>
-          <form id="nativeAccountBind" class="native-account-form" autocomplete="off">
-            <p class="native-share-hint">登录已有的账号入口，生成一次性绑定码，再回来填写。</p>
-            <label>账号入口网址<input type="url" name="url" maxlength="260" placeholder="https://…" required /></label>
-            <label>电脑名称<input name="name" maxlength="48" placeholder="留空使用电脑名" /></label>
-            <label>一次性绑定码<input name="code" maxlength="24" spellcheck="false" required /></label>
-            <button class="btn" type="submit" data-account-action>绑定这台电脑</button>
-          </form>
-        </details>
-      </div>
-      </div>
+        <form id="poolForm" class="native-account-form" autocomplete="off">
+          <label class="pool-toggle"><input name="automatic" type="checkbox" checked>登录后自动接单并加入同账号算力池</label>
+          <p class="native-share-hint">使用画布的本机 ComfyUI 地址。接单电脑无需安装 MiaoBot。关闭国内共享会暂停跨电脑任务。</p>
+          <label>本机可用模型<input name="models" value="qwen,moss,h3"></label>
+          <details id="poolManual"><summary>高级设置 · 手动派单与额外授权</summary>
+          <div class="native-share-url"><input readonly id="poolId" aria-label="本机调度编号"><button class="btn" type="button" id="poolCopy">复制编号</button></div>
+          <fieldset>
+            <label class="pool-toggle"><input name="enabled" type="checkbox">启用手动派单列表</label>
+            <p class="native-share-hint">每行填写名称、24 位设备编号、模型。远程派单经国内中转发送提示词和参考图，仅本机可填本地地址。</p>
+            <label>可用电脑<textarea rows="3" name="routes" spellcheck="false" placeholder="工作站 http://127.0.0.1:8188 qwen,moss,h3"></textarea></label>
+            <div><button type="button" id="poolCurrent" class="btn">＋ 添加当前 ComfyUI</button></div>
+          </fieldset>
+          <fieldset>
+            <label class="pool-toggle"><input name="provider" type="checkbox">向指定电脑提供本机算力</label>
+            <p class="native-share-hint">可单独授权其他账号的电脑。此项独立于上方的同账号接单开关。</p>
+            <label>对方调度编号（多个用空格隔开）<input name="allow" placeholder="24 位设备编号"></label>
+            <label>本机 ComfyUI 地址<input name="address" placeholder="http://127.0.0.1:8188"></label>
+          </fieldset>
+          </details>
+          <div class="native-remote-credentials">
+            <label>每日总任务上限<input name="limit" type="number" min="1" max="500" required></label>
+            <label>接单时段（本地小时）<input name="hours" required placeholder="0-24"></label>
+          </div>
+          <div class="native-account-actions"><button class="btn accent">保存设置</button><button class="btn" type="button" id="poolTest">检测已存设备</button><button class="btn" type="button" id="poolRefresh">刷新任务</button></div>
+          <output class="native-share-state" id="poolInfo" role="status"></output>
+          <div id="poolJobs"></div>
+        </form>
+      </details>
     </div>
   </div>
   <div class="modal-foot">
@@ -1604,10 +1602,10 @@
             <input id="comfyBaseUrl" type="text" value="http://127.0.0.1:8188" placeholder="http://127.0.0.1:8188" />
             <button id="btnDetectComfy" class="mini-btn" type="button">自动检测</button>
           </div>
-          <div id="comfyTransportHint" class="form-hint">本地填 http://127.0.0.1:8188；云端填服务商提供的 HTTPS 地址。请求会经本地代理转发，避免跨域限制。</div>
+          <div id="comfyTransportHint" class="form-hint">填写本机地址，例如 http://127.0.0.1:8188。远程使用请从共享设置选择电脑。</div>
         </div>
-        <div class="form-item full"><label for="comfyAuthHeaders">自定义请求头（云端 Token，JSON 格式，可选）</label><input id="comfyAuthHeaders" type="text" placeholder='{"Authorization":"Bearer xxx"}' /><div class="form-hint">本地 ComfyUI 留空；云端服务如需 API Key，可按服务商文档填写，例如 Authorization 或 X-API-Key。</div></div>
-        <div class="form-item full"><label for="comfyQueryParams">附加查询参数（可选）</label><input id="comfyQueryParams" type="text" placeholder="token=xxxxx" /><div class="form-hint">某些云端服务用 URL 参数鉴权，例如 token=xxx；填写后会自动附加到每个请求。</div></div>
+        <div class="form-item full"><label for="comfyAuthHeaders">自定义请求头（JSON 格式，可选）</label><input id="comfyAuthHeaders" type="text" placeholder='{"Authorization":"Bearer xxx"}' /><div class="form-hint">仅在本机服务需要身份验证时填写。</div></div>
+        <div class="form-item full"><label for="comfyQueryParams">附加查询参数（可选）</label><input id="comfyQueryParams" type="text" placeholder="token=xxxxx" /><div class="form-hint">参数会自动附加到本机 ComfyUI 请求。</div></div>
         <div class="form-item"><label for="comfyTimeout">图片等任务的等待上限（毫秒）</label><input id="comfyTimeout" type="number" min="30000" step="10000" value="600000" /><div class="form-hint">ComfyUI 视频任务持续等待，并自动接回断开的连接。</div></div>
         <div class="form-item full">
           <div class="tabs"><button class="tab active" data-wf-tab="image">图片工作流</button><button class="tab" data-wf-tab="video">视频工作流 · H3</button></div>
@@ -2027,10 +2025,12 @@
         hint: "RTX 3080 用 w4a8/int8，不要用 nvfp4。改动后需停止并重新启动服务才生效（量化在引擎启动时加载）。" },
       { key: "telaSteps", label: "步数 (0=默认)", type: "number", virtual: true, min: 0, max: 100, step: 1, default: 0 },
       { key: "telaCfg", label: "CFG (0=默认)", type: "number", virtual: true, min: 0, max: 20, step: 0.1, default: 0 },
+      { key: "telaExe", label: "tela 启动文件地址 (tela.exe)", type: "text", virtual: true, default: "",
+        hint: "换电脑部署时填新电脑上 tela.exe 的完整路径，例如 D:\\tela-h3-lightweight\\engine\\bin\\tela.exe。填了就优先用它并自动定位 models；留空则按下方「引擎文件夹」推导。" },
       { key: "telaBase", label: "tela 服务地址", type: "text", virtual: true, default: "http://127.0.0.1:8765",
         hint: "默认本机 8765。改端口后请同步更新这里。" },
       { key: "telaFolder", label: "tela 引擎文件夹", type: "text", virtual: true, default: "tela-h3-lightweight",
-        hint: "相对画布目录或绝对路径；里面有 engine/bin/tela.exe 与 models/。" },
+        hint: "相对画布目录或绝对路径；里面有 engine/bin/tela.exe 与 models/。已填「启动文件地址」时此项可忽略。" },
       { key: "telaVram", label: "显存预算", type: "select", virtual: true,
         options: ["6gb", "8gb", "10gb", "12gb"], default: "8gb",
         hint: "RTX 3080 10GB 用 8gb；爆显存调 6gb。" }
@@ -2146,20 +2146,22 @@
   const sharedCanvas = window.canvasShared || null;
   const nativeDesktop = location.protocol === "http:" &&
     (location.hostname === "localhost" || location.hostname === "127.0.0.1") && !!window.chrome?.webview;
+  const relayScope = sharedCanvas?.scope || "";
   const nativeShared = !!sharedCanvas && new URLSearchParams(location.search).get("shared") === "1";
-  const NATIVE_PROJECTS_KEY = "local-infinite-canvas-projects-v1";
-  const STORAGE_KEY = nativeShared ? "infinite-canvas-native-shared-board-v1" : "local-infinite-canvas-v2";
+  const mobilePreviews = !!sharedCanvas?.getPreview && !nativeShared;
+  const NATIVE_PROJECTS_KEY = "local-infinite-canvas-projects-v1" + relayScope;
+  const STORAGE_KEY = nativeShared ? "infinite-canvas-native-shared-board-v1" : "local-infinite-canvas-v2" + relayScope;
   const NODE_CLIPBOARD_TYPE = "application/x-infinite-canvas-nodes";
   const PROJECTS_KEY = nativeShared ? "infinite-canvas-native-shared-projects-v1" : NATIVE_PROJECTS_KEY;
-  const SETTINGS_KEY = "local-infinite-canvas-settings-v2";
-  const ARK_SETTINGS_KEY = "local-infinite-canvas-ark-v1";
-  const DEEPSEEK_SETTINGS_KEY = "local-infinite-canvas-deepseek-v1";
-  const deepseekChatKey = function (projectId) { return "local-infinite-canvas-deepseek-chat-v1:" + projectId; };
+  const SETTINGS_KEY = "local-infinite-canvas-settings-v2" + relayScope;
+  const ARK_SETTINGS_KEY = "local-infinite-canvas-ark-v1" + relayScope;
+  const DEEPSEEK_SETTINGS_KEY = "local-infinite-canvas-deepseek-v1" + relayScope;
+  const deepseekChatKey = function (projectId) { return "local-infinite-canvas-deepseek-chat-v1:" + relayScope + projectId; };
   const arkSubmitting = new Set();
   const arkTracking = new Set();
   const telaSubmitting = new Set();
   const telaTracking = new Set();
-  const ASSET_DB = "local-infinite-canvas-assets";
+  const ASSET_DB = "local-infinite-canvas-assets" + relayScope;
   const SVG_OFFSET = 100000;
   const EDGE_WIDTH = Number(getComputedStyle(document.documentElement).getPropertyValue("--edge-width"));
   const SNAP = 8;
@@ -2376,6 +2378,7 @@
   }
   async function assetGet(id) {
     const local = await localAssetGet(id);
+    if (local && sharedCanvas) sharedCanvas.trackAsset?.(id, local.blob, local.meta);
     if (local || !sharedCanvas || !id) return local;
     const remote = await sharedCanvas.getAsset(id);
     if (remote) await cacheAsset(id, remote.blob, remote.meta);
@@ -2406,6 +2409,27 @@
     const rec = await assetGet(id); if (!rec || !rec.blob) return null;
     if (objectUrls.has(id)) return objectUrls.get(id);
     const url = URL.createObjectURL(rec.blob); objectUrls.set(id, url); return url;
+  }
+
+  // Only display surfaces use these keys. All edits, exports, references
+  // and generation inputs continue to read the unmodified asset by its ID.
+  const previewKey = id => "mobile-preview:640:" + id;
+  async function displayImage(id, needed) {
+    if (!mobilePreviews) return assetGet(id);
+    const original = await localAssetGet(id);
+    if (original?.blob?.size) return original;
+    const saved = await localAssetGet(previewKey(id));
+    if (saved?.blob?.size) return { ...saved, preview: true };
+    if (needed && !needed()) return null;
+    const record = await sharedCanvas.getPreview(id, needed);
+    if (record) await cacheAsset(record.preview ? previewKey(id) : id, record.blob, record.meta);
+    return record;
+  }
+  async function displayImageUrl(id, needed) {
+    if (!mobilePreviews) return assetUrl(id);
+    const record = await displayImage(id, needed);
+    if (!record) return null;
+    return record.preview ? blobToDataUrl(record.blob) : assetUrl(id);
   }
   async function makeThumbnail(blob, kind, maxEdge = 640) {
     if (kind === "audio") return "";
@@ -2564,6 +2588,7 @@
     if (historyKind) await loadGenerationHistoryPreview(id, historyKind);
     if (assetHasReferences(id)) return;
     await assetDelete(id);
+    if (mobilePreviews) await assetDelete(previewKey(id));
     if (objectUrls.has(id)) { URL.revokeObjectURL(objectUrls.get(id)); objectUrls.delete(id); }
   }
   function blobToDataUrl(blob) {
@@ -3022,17 +3047,19 @@
 
   async function showAssetLibraryThumbnail(card, entry) {
     if (!entry) return;
-    const record = await assetGet(entry.id);
+    const record = entry.kind === "image" && mobilePreviews
+      ? await displayImage(entry.id, () => card.isConnected).catch(() => null) : await assetGet(entry.id);
     if (!card.isConnected) return;
     const preview = card.querySelector(".asset-library-preview");
-    if (!record?.blob?.size) { preview.textContent = "源文件缺失"; return; }
+    if (!record?.blob?.size) { preview.textContent = mobilePreviews ? "预览未加载" : "源文件缺失"; return; }
     if (!entry.title && record.meta?.name) {
       card.querySelector(".asset-library-name").textContent = record.meta.name;
       card.title = "添加到画布 · " + record.meta.name;
     }
     if (entry.kind === "audio") return;
     const cached = record.meta?.thumbnail;
-    const thumbnail = typeof cached === "string" && /^data:image\/(jpeg|png|webp);base64,/i.test(cached)
+    const thumbnail = record.preview ? await blobToDataUrl(record.blob) :
+      typeof cached === "string" && /^data:image\/(jpeg|png|webp);base64,/i.test(cached)
       ? cached : await (assetThumbnailWork.get(entry.id) || makeThumbnail(record.blob, entry.kind, 256));
     if (!card.isConnected || !thumbnail) return;
     const image = document.createElement("img");
@@ -3146,12 +3173,23 @@
       refStartIndex: clamp(num(wf.refStartIndex, fallback.refStartIndex || 0), 0, 8)
     };
   }
+  const localComfyHint = "仅支持本机 ComfyUI。远程使用请从共享设置登录并选择电脑。";
+  function localComfyUrl(value) {
+    const base = typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
+    if (!/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?(?:\/[a-zA-Z0-9._~-]+)*$/.test(base)
+        || base.split("/").some(p => p === "." || p === "..")) throw new Error(localComfyHint);
+    try { if (new URL(base).port !== "0") return base.replace("://localhost", "://127.0.0.1"); } catch (_) {}
+    throw new Error(localComfyHint);
+  }
   function normalizeSettings(raw) {
     const d = DEFAULT_SETTINGS.comfy; raw = raw || {}; const c = raw.comfy || {};
+    let baseUrl, keepCredentials = true;
+    try { baseUrl = localComfyUrl(c.baseUrl || d.baseUrl); }
+    catch (_) { baseUrl = d.baseUrl; keepCredentials = false; }
     return { comfy: {
-      baseUrl: typeof c.baseUrl === "string" && c.baseUrl ? c.baseUrl : d.baseUrl,
-      authHeaders: typeof c.authHeaders === "string" ? c.authHeaders : "",
-      queryParams: typeof c.queryParams === "string" ? c.queryParams : "",
+      baseUrl,
+      authHeaders: keepCredentials && typeof c.authHeaders === "string" ? c.authHeaders : "",
+      queryParams: keepCredentials && typeof c.queryParams === "string" ? c.queryParams : "",
       timeoutMs: clamp(num(c.timeoutMs, d.timeoutMs), 30000, 3600000),
       image: normalizeWorkflow(c.image, d.image), video: normalizeWorkflow(c.video, d.video)
     } };
@@ -3433,8 +3471,9 @@
       const key = generationHistoryPreviewKey(assetId);
       const saved = await assetGet(key);
       if (saved?.blob?.size) return saved.blob;
-      const asset = await assetGet(assetId);
+      const asset = kind === "image" && mobilePreviews ? await displayImage(assetId) : await assetGet(assetId);
       if (!asset?.blob?.size) return null;
+      if (asset.preview) return asset.blob;
       const cached = asset.meta?.thumbnail;
       const thumb = typeof cached === "string" && /^data:image\/(jpeg|png|webp);base64,/i.test(cached)
         ? cached : ((await assetThumbnailWork.get(assetId)) || await makeThumbnail(asset.blob, kind, 320));
@@ -4099,7 +4138,118 @@
       status.style.removeProperty("--pg");
     }
   }
+  const visibleMedia = new WeakMap();
+  const mobileImageObserver = mobilePreviews && window.IntersectionObserver
+    ? new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+          if (!target.isConnected) { mobileImageObserver.unobserve(target); continue; }
+          const task = visibleMedia.get(target);
+          if (!task) continue;
+          task.near = isIntersecting;
+          if (isIntersecting) task.start();
+        }
+      }, { rootMargin: "160px" }) : null;
+
+  function onMediaVisible(element, load) {
+    const task = { near: !mobileImageObserver, busy: false };
+    const needed = () => element.isConnected && task.near;
+    task.start = async function () {
+      if (task.busy || !needed()) return;
+      task.busy = true;
+      try {
+        if (await load(needed)) {
+          mobileImageObserver?.unobserve(element);
+          visibleMedia.delete(element);
+        }
+      } finally { task.busy = false; }
+    };
+    visibleMedia.set(element, task);
+    if (mobileImageObserver) mobileImageObserver.observe(element);
+    else queueMicrotask(task.start);
+  }
+  if (mobilePreviews) {
+    const retryVisible = () => nodeLayer.querySelectorAll(".mobile-image-failed").forEach(element => {
+      visibleMedia.get(element)?.start();
+    });
+    window.addEventListener("online", retryVisible);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) retryVisible(); });
+  }
+  function showMobileImage(node, content, id) {
+    const pending = document.createElement("span");
+    pending.className = "media-placeholder";
+    content.appendChild(pending);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mobile-image-action";
+    button.addEventListener("pointerdown", event => event.stopPropagation());
+    button.addEventListener("dblclick", event => event.stopPropagation());
+    const current = () => content.isConnected && (node.resultAssetId || node.assetId) === id;
+    const image = new Image();
+    image.alt = node.title || "图片";
+    image.decoding = "async";
+    async function loadOriginal(event) {
+      event.stopPropagation();
+      button.disabled = true;
+      button.textContent = "原图加载中…";
+      try {
+        const url = await assetUrl(id);
+        if (!url) throw new Error();
+        const original = new Image();
+        original.src = url;
+        original.alt = image.alt;
+        await original.decode();
+        if (!current()) return;
+        image.replaceWith(original);
+        button.remove();
+      } catch (_) {
+        button.textContent = "重试原图";
+        button.disabled = false;
+      }
+    }
+    onMediaVisible(content, async needed => {
+      content.classList.remove("mobile-image-failed");
+      pending.textContent = "加载图片中…";
+      content.replaceChildren(pending);
+      let record;
+      try {
+        record = await displayImage(id, needed);
+        if (!current()) return true;
+        if (!record && !needed()) return false;
+        if (!record) throw new Error("图片暂未加载");
+        image.src = record.preview ? await blobToDataUrl(record.blob) : await assetUrl(id);
+        await image.decode();
+        if (!current()) return true;
+        content.replaceChildren(image);
+        addMaskPreview(node, content);
+        if (record.preview) {
+          button.textContent = "查看原图";
+          button.classList.add("mobile-original");
+          button.onclick = loadOriginal;
+          content.appendChild(button);
+        }
+        return true;
+      } catch (error) {
+        if (!current()) return true;
+        if (record?.preview) await assetDelete(previewKey(id));
+        content.classList.add("mobile-image-failed");
+        button.textContent = (error.permanent ? error.message : "加载失败") + " · 点按重试";
+        button.onclick = event => { event.stopPropagation(); visibleMedia.get(content)?.start(); };
+        content.replaceChildren(button);
+        return false;
+      }
+    });
+  }
+  function addMaskPreview(node, content) {
+    if (!isMaskNode(node) || !node.maskPreviewUrl) return;
+    const maskLayer = document.createElement("img");
+    maskLayer.className = "mask-preview-overlay";
+    maskLayer.src = node.maskPreviewUrl;
+    maskLayer.alt = "遮罩预览";
+    maskLayer.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    content.appendChild(maskLayer);
+  }
   function renderReferenceSummary(node, el, content, insideControls = false) {
+    if (mobileImageObserver) content.querySelectorAll(".ref-chip").forEach(chip => mobileImageObserver.unobserve(chip));
     content.innerHTML = "";
     const box = document.createElement("div");
     box.className = "ref-summary";
@@ -4138,7 +4288,18 @@
         chip.appendChild(tag);
         chip.appendChild(name);
         chips.appendChild(chip);
-        if (src.assetId) {
+        if (mobilePreviews && src.kind === "image" && (src.resultAssetId || src.assetId)) {
+          const id = src.resultAssetId || src.assetId;
+          onMediaVisible(chip, async needed => {
+            const url = await displayImageUrl(id, needed).catch(() => null);
+            if (!url || !chip.isConnected) return false;
+            const img = new Image();
+            img.alt = "";
+            img.src = url;
+            chip.prepend(img);
+            return true;
+          });
+        } else if (src.assetId && !mobilePreviews) {
           assetGet(src.assetId).then(function (rec) {
             if (!el.isConnected || !chip.isConnected) return;
             if (rec && rec.meta && rec.meta.thumbnail) {
@@ -4180,6 +4341,16 @@
     });
   }
 
+  function saveMobileOriginal(node) {
+    const id = node.resultAssetId || node.assetId;
+    if (!id) { toast("该节点没有可下载的素材"); return; }
+    sharedCanvas.saveOriginal({
+      id, kind: node.kind, name: node.sourceName || node.title, mime: node.mime,
+      local: () => localAssetGet(id), preview: () => localAssetGet(previewKey(id)),
+      original: () => assetGet(id)
+    });
+  }
+
   function renderMediaStage(node, el) {
     const stage = el.querySelector(".media-stage"); if (!stage) return;
     const referenceSlot = el.querySelector(".media-reference-slot");
@@ -4187,6 +4358,10 @@
     const seekSlot = el.querySelector(".video-seek-slot");
     seekSlot?.replaceChildren();
     const previous = stage.querySelector(".media-content");
+    if (previous && mobileImageObserver) {
+      mobileImageObserver.unobserve(previous);
+      previous.querySelectorAll(".ref-chip").forEach(chip => mobileImageObserver.unobserve(chip));
+    }
     const content = document.createElement("div"); content.className = "media-content";
     content.style.cssText = "width:100%;height:100%;display:flex;align-items:center;justify-content:center;position:relative;";
     if (previous) previous.replaceWith(content);
@@ -4196,6 +4371,19 @@
     // 合并节点：主体显示「生成结果」优先，没有结果显示上传的参考素材
     const displayId = node.resultAssetId || node.assetId;
     const showingResult = !!node.resultAssetId;
+    if (!nativeShared && sharedCanvas?.saveOriginal) {
+      stage.querySelector(".mobile-save")?.remove();
+      if (displayId && (node.kind === "image" || node.kind === "video")) {
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "mobile-image-action mobile-save";
+        save.textContent = node.kind === "image" ? "保存原图" : "保存视频";
+        save.addEventListener("pointerdown", e => e.stopPropagation());
+        save.addEventListener("dblclick", e => e.stopPropagation());
+        save.addEventListener("click", e => { e.stopPropagation(); saveMobileOriginal(node); });
+        stage.appendChild(save);
+      }
+    }
     // 生成节点：提示词浮层默认隐藏（需要时可把 SHOW_PROMPT_OVERLAY 改为 true 恢复）
     if (SHOW_PROMPT_OVERLAY && node.generator && (node.assetId || showingResult)) {
       const overlay = document.createElement("div");
@@ -4231,6 +4419,10 @@
         ph.textContent = "拖入素材，或点击「上传 / 换素材」";
       }
       content.appendChild(ph); return;
+    }
+    if (mobilePreviews && node.kind === "image") {
+      showMobileImage(node, content, displayId);
+      return;
     }
     assetUrl(displayId).then(async function (url) {
       if (!url || !el.isConnected || !content.isConnected) return;
@@ -4302,15 +4494,7 @@
         content.appendChild(media);
       } else {
         content.appendChild(media);
-        // 遮罩类预设：在预览图片上叠加绿色遮罩层，直观看到涂抹区域
-        if (isMaskNode(node) && node.maskPreviewUrl) {
-          const maskLayer = document.createElement("img");
-          maskLayer.className = "mask-preview-overlay";
-          maskLayer.src = node.maskPreviewUrl;
-          maskLayer.alt = "遮罩预览";
-          maskLayer.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-          content.appendChild(maskLayer);
-        }
+        addMaskPreview(node, content);
       }
     });
   }
@@ -4704,7 +4888,7 @@
       const kd = document.createElement("span"); kd.className = "mp-kind"; kd.textContent = it.kind === "image" ? "图" : (it.kind === "video" ? "视" : "音");
       row.appendChild(thumb); row.appendChild(nm); row.appendChild(kd); list.appendChild(row);
       // 异步加载缩略图
-      if (it.kind === "image") assetUrl(it.assetId).then(function (url) {
+      if (it.kind === "image") displayImageUrl(it.assetId, () => thumb.isConnected).then(function (url) {
         if (!url || !thumb.isConnected) return;
         thumb.style.backgroundImage = "url(" + url + ")";
         thumb.style.backgroundSize = "cover";
@@ -4884,6 +5068,7 @@
     });
   }
   function renderNodes() {
+    mobileImageObserver?.disconnect();
     viewport.classList.toggle("is-empty", !state.nodes.length);
     updateCanvasClock();
     comfyPreviews.forEach(function (_, node) { if (getNode(node.id) !== node) clearComfyPreview(node); });
@@ -6284,11 +6469,15 @@
     if (item.dataset.command === "download-media") {
       const mn = mediaContextId ? getNode(mediaContextId) : null;
       hideContextMenu();
+      if (mn && !nativeShared && sharedCanvas?.saveOriginal && ["image", "video"].includes(mn.kind)) {
+        saveMobileOriginal(mn);
+        return;
+      }
       if (mn && (mn.resultAssetId || mn.assetId)) {
         const aid = mn.resultAssetId || mn.assetId;
         assetGet(aid).then(function (rec) {
           if (!rec || !rec.blob) { toast("素材读取失败"); return; }
-          const ext = (rec.meta && rec.meta.name && String(rec.meta.name).match(/\.[a-z0-9]+$/i) || ["", "." + (mn.kind === "video" ? "mp4" : mn.kind === "audio" ? "mp3" : "png")])[0];
+          const ext = (rec.meta && rec.meta.name && String(rec.meta.name).match(/\.[a-z0-9]+$/i) || ["." + (mn.kind === "video" ? "mp4" : mn.kind === "audio" ? "mp3" : "png")])[0];
           let base = (rec.meta && rec.meta.name ? String(rec.meta.name).replace(/\.[a-z0-9]+$/i, "") : "") || mn.title || "media";
           downloadBlob(rec.blob, base.replace(/[\\/:*?"<>|]/g, "_") + ext);
           toast("已开始下载");
@@ -7096,6 +7285,7 @@
         startBtn.disabled = true;
         try {
           const cfg = {
+            exe: (document.getElementById("preset_telaExe") || {}).value || "",
             folder: (document.getElementById("preset_telaFolder") || {}).value || "",
             base: (document.getElementById("preset_telaBase") || {}).value || "",
             vram: (document.getElementById("preset_telaVram") || {}).value || "",
@@ -8136,7 +8326,7 @@
     address.value = c.baseUrl;
     address.readOnly = managedComfy;
     document.getElementById("btnDetectComfy").hidden = managedComfy;
-    if (managedComfy) document.getElementById("comfyTransportHint").textContent = "使用共享电脑配置的 ComfyUI 地址。";
+    if (managedComfy) document.getElementById("comfyTransportHint").textContent = "由国内中转转发到所选电脑，使用该电脑的本机 ComfyUI。";
     document.getElementById("comfyAuthHeaders").value = c.authHeaders || "";
     document.getElementById("comfyQueryParams").value = c.queryParams || "";
     document.getElementById("comfyTimeout").value = c.timeoutMs;
@@ -8776,7 +8966,7 @@
     try {
       const body = await deepSeekRequestBody(model, [...conversation.messages, user], images, request.signal);
       request.signal.throwIfAborted();
-      const response = await fetch("/deepseek/chat", {
+      const response = await fetch(relayScope + "/deepseek/chat", {
         method: "POST", signal: request.signal,
         headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
         body,
@@ -9033,13 +9223,8 @@
   document.getElementById("btnSaveComfy").addEventListener("click", function () {
     const wf = readComfyForm(true); if (!wf) return;
     let baseUrl = document.getElementById("comfyBaseUrl").value.trim() || DEFAULT_SETTINGS.comfy.baseUrl;
-    if (sharedCanvas) {
-      try {
-        const url = new URL(baseUrl);
-        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error();
-        baseUrl = url.href.replace(/\/+$/, "");
-      } catch (_) { toast("请输入 ComfyUI 的 HTTP 或 HTTPS 服务地址"); return; }
-    }
+    try { baseUrl = localComfyUrl(baseUrl); }
+    catch (_) { toast(localComfyHint); return; }
     const authText = document.getElementById("comfyAuthHeaders").value.trim();
     if (authText) {
       try { const parsedAuth = JSON.parse(authText); if (!parsedAuth || typeof parsedAuth !== "object" || Array.isArray(parsedAuth)) throw new Error("必须是 JSON 对象"); }
@@ -9058,7 +9243,7 @@
     const auth = document.getElementById("comfyAuthHeaders").value.trim();
     const query = document.getElementById("comfyQueryParams").value.trim();
     try {
-      const res = await fetch(comfyEndpoint("system_stats", null, base, query), { headers: comfyHeaders(base, auth) });
+      const res = await fetch(comfyEndpoint("system_stats", null, base, query), { headers: comfyHeaders(base, auth), signal: AbortSignal.timeout(13000) });
       if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()).slice(0, 120));
       const data = await res.json();
       const gpu = data.devices && data.devices[0] ? data.devices[0].name : "已连接";
@@ -9201,17 +9386,19 @@
   document.getElementById("connBannerClose").addEventListener("click", hideConnBanner);
 
   // 后台定时检测：服务重新连上后自动收起横幅
-  let connCheckTimer = null;
+  let connCheckTimer = null, connChecking = false;
   function startConnWatcher() {
     if (connCheckTimer) return;
     connCheckTimer = setInterval(async function () {
       if (location.protocol !== "http:" && location.protocol !== "https:") return;
       const banner = document.getElementById("connBanner");
-      if (!banner || banner.classList.contains("hidden")) return;
+      if (!banner || banner.classList.contains("hidden") || connChecking) return;
+      connChecking = true;
       try {
-        const res = await fetch(comfyEndpoint("system_stats"), { headers: comfyHeaders() });
+        const res = await fetch(comfyEndpoint("system_stats"), { headers: comfyHeaders(), signal: AbortSignal.timeout(12000) });
         if (res.ok) { comfyProxyReady = true; hideConnBanner(); toast("画布服务已连接"); }
       } catch (err) { /* 仍未连上，保持横幅 */ }
+      finally { connChecking = false; }
     }, 3000);
   }
 
@@ -9224,18 +9411,18 @@
       return false;
     }
     try {
-      const res = await fetch(comfyEndpoint("system_stats"), { headers: comfyHeaders() });
+      const res = await fetch(comfyEndpoint("system_stats"), { headers: comfyHeaders(), signal: AbortSignal.timeout(13000) });
       comfyProxyReady = managedComfy ? res.ok : res.status !== 404;
     } catch (err) {
-      comfyProxyReady = false;
+      comfyProxyReady = nativeDesktop || !!sharedCanvas;
     }
     if (hint) {
       hint.textContent = managedComfy
-        ? "使用共享电脑配置的 ComfyUI 地址。"
+        ? "由国内中转转发到所选电脑，使用该电脑的本机 ComfyUI。"
         : sharedCanvas
-        ? "由这台共享画布电脑访问 ComfyUI。可填写 Tailscale 地址、局域网地址或 HTTPS 网关。"
+        ? "由这台电脑访问本机 ComfyUI。"
         : comfyProxyReady
-        ? "本地代理可用：ComfyUI 请求会由画布服务转发，没有跨域问题。"
+        ? "仅连接本机 ComfyUI。使用其他电脑请前往「共享设置 → 登录并选择远程电脑」。"
         : "当前预览环境没有 ComfyUI 代理；请双击 start.bat 打开画布后再生成，否则可能被浏览器跨域拦截。";
     }
     if (comfyProxyReady) hideConnBanner();
@@ -9246,21 +9433,19 @@
   }
 
   function comfyEndpoint(path, params, baseOverride, queryOverride) {
-    const base = (baseOverride || state.settings.comfy.baseUrl).replace(/\/+$/, "");
+    const base = localComfyUrl(baseOverride || state.settings.comfy.baseUrl);
     const localConnection = !sharedCanvas || base === state.settings.comfy.baseUrl.replace(/\/+$/, "");
     const queryText = queryOverride !== undefined ? queryOverride : (localConnection ? state.settings.comfy.queryParams : "");
     const all = Object.assign({}, parseQueryText(queryText), params || {});
     const qs = Object.keys(all).length ? "?" + new URLSearchParams(all).toString() : "";
-    if ((sharedCanvas || comfyProxyReady !== false) && (location.protocol === "http:" || location.protocol === "https:")) return "/comfy/" + path + qs;
+    if ((nativeDesktop || sharedCanvas || comfyProxyReady !== false) && (location.protocol === "http:" || location.protocol === "https:")) return relayScope + "/comfy/" + path + qs;
     return base + "/" + path + qs;
   }
   function comfyHeaders(baseOverride, headersOverride) {
-    const base = (baseOverride || state.settings.comfy.baseUrl).replace(/\/+$/, "");
+    const base = localComfyUrl(baseOverride || state.settings.comfy.baseUrl);
     const localConnection = !sharedCanvas || base === state.settings.comfy.baseUrl.replace(/\/+$/, "");
     const custom = parseHeaderJson(headersOverride !== undefined ? headersOverride : (localConnection ? state.settings.comfy.authHeaders : ""));
-    if (sharedCanvas) {
-      for (const key of Object.keys(custom)) if (key.toLowerCase() === "x-comfy-base") delete custom[key];
-    }
+    for (const key of Object.keys(custom)) if (key.toLowerCase() === "x-comfy-base") delete custom[key];
     return Object.assign({ "X-Comfy-Base": base }, custom);
   }
   function comfyHttpError(status, message) {
@@ -9482,7 +9667,7 @@
     const timeoutMs = options.body ? (kind === "image" ? 260000 : 120000) : options.video ? 180000 : 20000;
     const timeout = setTimeout(function () { controller.abort(); }, timeoutMs);
     try {
-      const response = await fetch("/ark/" + kind + "/" + path, {
+      const response = await fetch(relayScope + "/ark/" + kind + "/" + path, {
         method: options.body ? "POST" : "GET", headers: headers, body: options.body, signal: controller.signal
       });
       if (response.ok && options.video) return await response.blob();
@@ -9841,7 +10026,7 @@
     const init = { method: options.body ? "POST" : (options.method || "GET"), signal: controller.signal };
     if (options.body) { init.headers = { "Content-Type": "application/json" }; init.body = options.body; }
     try {
-      const response = await fetch("/tela/" + path.replace(/^\//, ""), init);
+      const response = await fetch(relayScope + "/tela/" + path.replace(/^\//, ""), init);
       if (response.ok && options.video) return await response.blob();
       const data = await response.json().catch(function () { return null; });
       if (response.ok && data) return data;
@@ -9857,7 +10042,7 @@
   async function telaControl(action, payload) {
     const init = { method: payload ? "POST" : "GET" };
     if (payload) { init.headers = { "Content-Type": "application/json" }; init.body = JSON.stringify(payload); }
-    const response = await fetch("/tela-control/" + action, init);
+    const response = await fetch(relayScope + "/tela-control/" + action, init);
     const data = await response.json().catch(function () { return null; });
     if (!response.ok || !data) throw new Error(data?.error || ("tela 控制接口 HTTP " + response.status));
     return data;
@@ -9909,7 +10094,11 @@
       if (!status.running) {
         setNodeStatus(node, "Tela 服务未启动，正在启动引擎…", "");
         toast("正在启动 Tela 引擎，首次加载 26GB 权重可能需要 1-2 分钟…");
-        const started = await telaControl("start", {});
+        const sp = telaParams(node);
+        const started = await telaControl("start", {
+          exe: sp.telaExe || "", folder: sp.telaFolder || "", base: sp.telaBase || "",
+          vram: sp.telaVram || "", quant: sp.telaQuant || ""
+        });
         if (!started || (!started.ok && started.status !== "starting")) throw new Error(started?.message || "Tela 引擎启动失败");
         // 等待就绪
         let ready = false;
@@ -10036,12 +10225,188 @@
     if (!target.inputs) target.inputs = {};
     target.inputs[inputName] = value; return true;
   }
+  // One panel covers both hops. Only the service acknowledgement marks a transfer complete.
+  const transferPanel = document.getElementById("canvasTransfers");
+  const transferList = document.getElementById("transferList");
+  const transferFold = document.getElementById("transferFold");
+  const transferRows = new Map();
+  function formatTransferBytes(n) {
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+    if (n >= 1024) return Math.round(n / 1024) + " KB";
+    return Math.floor(n) + " B";
+  }
+  function updateTransferHeader() {
+    transferPanel.hidden = !transferRows.size;
+    const active = Array.from(transferRows.values()).filter(r => ["running", "retrying"].includes(r.box.dataset.state)).length;
+    transferFold.lastElementChild.textContent = (active ? active + " 项传输中" : transferRows.size + " 项") +
+      (transferList.hidden ? "　展开 ⌃" : "　收起 ⌄");
+    transferFold.setAttribute("aria-expanded", String(!transferList.hidden));
+  }
+  transferFold.onclick = function () { transferList.hidden = !transferList.hidden; updateTransferHeader(); };
+  function forgetTransfer(id) {
+    const row = transferRows.get(id);
+    if (!row) return;
+    clearTimeout(row.timer);
+    row.box.remove();
+    transferRows.delete(id);
+    updateTransferHeader();
+  }
+  function renderTransfer(info) {
+    let row = transferRows.get(info.id);
+    const now = performance.now();
+    if (!row) {
+      const box = document.createElement("div");
+      box.className = "tx-row";
+      box.innerHTML = '<div class="tx-head"><span class="tx-name"></span><b></b><button type="button" class="tx-action"></button>' +
+        '<button type="button" class="tx-dismiss" aria-label="移除传输记录">✕</button></div>' +
+        '<div class="tx-track" role="progressbar" aria-label="上传进度" aria-valuemin="0" aria-valuemax="100"><div class="tx-progress"></div></div>' +
+        '<div class="tx-note"></div><div class="tx-detail"></div>';
+      if (!transferRows.size) transferList.hidden = false;
+      transferList.prepend(box);
+      row = { box, at: now, last: 0, speed: 0 };
+      transferRows.set(info.id, row);
+    }
+    const { box } = row;
+    const running = info.state === "running" || info.state === "retrying";
+    const done = info.state === "done";
+    const total = Math.max(1, info.total || 0), amount = Math.min(total, Math.max(0, info.loaded || 0));
+    const percent = done ? 100 : Math.min(99, Math.floor(100 * amount / total));
+    clearTimeout(row.timer);
+    if (amount < row.last || info.state === "retrying" || (!row.last && amount > 0 && now - row.at > 5000)) {
+      row.at = now; row.last = amount; row.speed = 0;
+    } else if (now - row.at >= 450 && amount > row.last) {
+      const speed = (amount - row.last) * 1000 / (now - row.at);
+      row.speed = row.speed ? row.speed * .6 + speed * .4 : speed;
+      row.at = now; row.last = amount;
+    }
+    box.dataset.state = info.state;
+    const title = box.querySelector(".tx-name");
+    title.textContent = title.title = info.name || "素材";
+    box.querySelector("b").textContent = percent + "%";
+    box.querySelector(".tx-progress").style.width = percent + "%";
+    box.querySelector(".tx-track").setAttribute("aria-valuenow", percent);
+    box.querySelector(".tx-note").textContent = info.message || "";
+    let detail = formatTransferBytes(amount) + " / " + formatTransferBytes(total);
+    if (running && amount < total && row.speed && now - row.at < 5000) {
+      const left = Math.ceil((total - amount) / row.speed);
+      detail += "  ·  " + formatTransferBytes(row.speed) + "/s  ·  约 " +
+        (left >= 60 ? Math.ceil(left / 60) + " 分钟" : left + " 秒");
+    }
+    box.querySelector(".tx-detail").textContent = detail;
+    const action = box.querySelector(".tx-action"), dismiss = box.querySelector(".tx-dismiss");
+    action.hidden = done || !(running ? info.cancel : info.retry);
+    action.textContent = running ? "取消" : "重试";
+    action.onclick = running ? info.cancel : info.retry;
+    dismiss.hidden = running || (info.id.startsWith("shared:") && !done);
+    dismiss.onclick = () => forgetTransfer(info.id);
+    if (done) row.timer = setTimeout(() => forgetTransfer(info.id), 2100);
+    else if (!running && !info.id.startsWith("shared:")) row.timer = setTimeout(() => forgetTransfer(info.id), 180000);
+    if (!running && !done) transferList.hidden = false;
+    updateTransferHeader();
+  }
+  window.addEventListener("canvas-transfer", event => renderTransfer(event.detail));
+
+  const transferToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  const transferClient = transferToken();
+
+  // Send the original blob once to the host. Synced assets only need their workspace ID.
+  async function sendComfyFile(blob, fileName, label, subfolder = "", repeatId = "") {
+    const base = localComfyUrl(state.settings.comfy.baseUrl);
+    const raw = parseHeaderJson(state.settings.comfy.authHeaders);
+    const auth = Object.fromEntries(Object.entries(raw).map(([k,v]) => [k, String(v)]));
+    const query = new URLSearchParams(parseQueryText(state.settings.comfy.queryParams)).toString();
+    const asset = sharedCanvas?.ensureAssetFor ? await sharedCanvas.ensureAssetFor(blob) : "";
+    if (base !== state.settings.comfy.baseUrl) throw new Error("ComfyUI 地址已更改，请重新生成");
+    const meta = { name: fileName, size: blob.size, mime: blob.type.split(";")[0] || "application/octet-stream",
+      auth, query, key: transferToken(), asset, subfolder };
+    const id = repeatId || "comfy:" + meta.key;
+    let jobId = "", cancelled = false, sent = 0, lastChange = Date.now(), lastMessage = "";
+    let currentController;
+    const headers = { "X-Canvas-Client": "1", "X-Canvas-Transfer": transferClient };
+    const stopError = () => new DOMException("已取消素材上传", "AbortError");
+    function cancel() {
+      if (cancelled) return;
+      cancelled = true;
+      currentController?.abort();
+      void fetch(relayScope + "/comfy/transfer/cancel", { method:"POST", signal:AbortSignal.timeout(9000),
+        headers: { ...headers, "Content-Type": "application/json" }, body:JSON.stringify({ id:jobId, key:meta.key }) }).catch(() => {});
+      renderTransfer({ id, name:fileName, loaded:sent, total:blob.size, state:"cancelled", message:"已取消上传" });
+    }
+    function retry() {
+      if (base !== state.settings.comfy.baseUrl) { toast("ComfyUI 地址已更改，请从节点重新生成"); return; }
+      forgetTransfer(id);
+      void sendComfyFile(blob, fileName, label, subfolder, id).then(() => toast("已补传素材，可在原节点重新生成"))
+        .catch(error => toast(errText(error)));
+    }
+    function show(state, message) {
+      renderTransfer({ id, name:fileName, loaded:sent, total:blob.size, state, message, cancel, retry });
+    }
+    async function call(action) {
+      const start = action === "start";
+      for (let attempt = 0; ; attempt++) {
+        if (cancelled) throw stopError();
+        const ctrl = currentController = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), start && !asset ? 90000 : 12000);
+        try {
+          const response = await fetch(relayScope + "/comfy/transfer/" + action, {
+            method: "POST", signal:ctrl.signal,
+            headers: start ? { ...headers, "X-Comfy-Base":base.replace(/\/+$/, ""), "X-Canvas-File":encodeURIComponent(JSON.stringify(meta)),
+              "Content-Type":"application/octet-stream" } : { ...headers, "Content-Type":"application/json" },
+            body: start ? (asset ? null : blob) : JSON.stringify({id:jobId})
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw comfyHttpError(response.status, result.error || "无法连接画布传输服务（HTTP " + response.status + "）");
+          if (!result.id || !result.state) throw new Error("传输服务返回异常，请检查画布版本");
+          return result;
+        } catch (error) {
+          if (cancelled) throw stopError();
+          if (attempt >= 3 || (!isRetryableComfyError(error) && !ctrl.signal.aborted)) {
+            if (ctrl.signal.aborted) throw new Error("画布传输服务响应超时，请重试");
+            throw error;
+          }
+          show("retrying", "与画布服务连接中断，正在重连（" + (attempt+1) + "/3）");
+          await delay(900 * 2 ** attempt);
+        } finally { clearTimeout(timer); }
+      }
+    }
+    show("running", asset ? "使用共享电脑上的原文件" : "正在准备上传");
+    try {
+      let data = await call("start");
+      jobId = data.id;
+      while (!cancelled) {
+        if (data.loaded !== sent || data.message !== lastMessage) lastChange = Date.now();
+        sent = data.loaded; lastMessage = data.message;
+        if (data.state === "done") {
+          show("done", data.message);
+          return data.result;
+        }
+        if (data.state === "cancelled") throw stopError();
+        if (data.state === "error") throw new Error(data.message || "素材传输失败");
+        if (Date.now() - lastChange > 150000) {
+          cancel();
+          throw new Error("传输长时间无进展，请重试");
+        }
+        show(data.state, data.message);
+        await delay(sharedCanvas && !nativeShared ? 650 : 300);
+        data = await call("status");
+      }
+      throw stopError();
+    } catch (error) {
+      if (error.name === "AbortError") { show("cancelled", "已取消上传"); throw error; }
+      show("error", errText(error));
+      throw new Error(label + "上传失败：" + errText(error));
+    }
+  }
   async function uploadComfyInput(form, label) {
     const url = comfyEndpoint("upload/image");
+    if (url.startsWith(relayScope + "/comfy/")) {
+      const file = form.get("image");
+      return sendComfyFile(file, file.name, label, form.get("subfolder") || "");
+    }
     const headers = comfyHeaders();
     try {
       return await retryComfyTransfer(async function () {
-        const res = await fetch(url, { method: "POST", headers, body: form });
+        const res = await fetch(url, { method: "POST", headers, body: form, signal: AbortSignal.timeout(300000) });
         const text = await res.text();
         if (!res.ok) throw comfyHttpError(res.status, text.slice(0, 160));
         let data;
@@ -10054,6 +10419,10 @@
     }
   }
   async function uploadAssetToComfy(blob, name, label) {
+    if (comfyEndpoint("upload/image").startsWith(relayScope + "/comfy/")) {
+      const data = await sendComfyFile(blob, name, label);
+      return data.name;
+    }
     const form = new FormData();
     form.append("image", blob, name || "asset.bin");
     form.append("type", "input");
@@ -10165,8 +10534,8 @@
     if (wf["51"] && wf["51"].inputs) wf["51"].inputs["图像_01"] = ["97", 0];
     if (wf["87"]) wf["87"].inputs.switch = true; // true=走优化器反推结果
     const pp = presetParamsFor(node, preset);
-    const clientId = localStorage.getItem("canvas-comfy-client-id") || uid("client");
-    localStorage.setItem("canvas-comfy-client-id", clientId);
+    const clientId = localStorage.getItem("canvas-comfy-client-id" + relayScope) || uid("client");
+    localStorage.setItem("canvas-comfy-client-id" + relayScope, clientId);
     const submitted = await comfyJson("prompt", { method: "POST", body: JSON.stringify({ prompt: wf, client_id: clientId }) });
     const pid = submitted && submitted.prompt_id;
     if (!pid) throw new Error("反推任务提交失败");
@@ -10283,11 +10652,11 @@
   const activeProgress = new Map(); // promptId -> { ws, nodeId, reconnectTimer }
   const comfyPreviews = new Map();
   function comfyWsUrl(clientId, baseOverride) {
-    const base = (baseOverride || state.settings.comfy.baseUrl || "http://127.0.0.1:8188").replace(/\/+$/, "");
+    const base = localComfyUrl(baseOverride || state.settings.comfy.baseUrl);
     // 通过同源代理连 WS：ComfyUI 拒绝跨端口 Origin，浏览器直连会被 403
     if ((sharedCanvas || comfyProxyReady !== false) && (location.protocol === "http:" || location.protocol === "https:")) {
       const q = new URLSearchParams({ clientId: clientId, __base: base });
-      return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/comfy/ws?" + q.toString();
+      return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + relayScope + "/comfy/ws?" + q.toString();
     }
     const wsBase = base.replace(/^http:\/\//i, "ws://").replace(/^https:\/\//i, "wss://");
     return wsBase + "/ws?clientId=" + encodeURIComponent(clientId);
@@ -10899,18 +11268,31 @@
     const pendingVideo = getNode(node.pendingNodeId);
     if (trackedVideo && pendingVideo?.comfyVideoJob) { startComfyVideoJob(pendingVideo); return; }
     if (trackedVideo && comfyVideoSubmissions.has(node.id)) return;
-    // 实时预检本地代理：服务窗口被关掉时给出明确指引，而不是含糊的 Failed to fetch
+    // A temporary ComfyUI outage must not disable the canvas proxy.
     if (location.protocol === "http:" || location.protocol === "https:") {
+      const preflightBase = state.settings.comfy.baseUrl;
       try {
-        // 强制走本地代理（不依赖启动时缓存的 comfyProxyReady），确认服务窗口确实开着
-        const ping = await fetch("/comfy/system_stats", { headers: comfyHeaders() });
-        if (!ping.ok) throw new Error("HTTP " + ping.status);
+        const query = new URLSearchParams(parseQueryText(state.settings.comfy.queryParams)).toString();
+        for (let check = 0; check < 2; check++) {
+          if (preflightBase !== state.settings.comfy.baseUrl) throw new Error("服务地址已更改，请重新生成");
+          try {
+            const ping = await fetch(relayScope + "/comfy/system_stats" + (query ? "?" + query : ""),
+              { headers: comfyHeaders(), signal: AbortSignal.timeout(12000) });
+            if (!ping.ok) throw comfyHttpError(ping.status, "HTTP " + ping.status);
+            break;
+          } catch (error) {
+            if (check || !isRetryableComfyError(error)) throw error;
+            setNodeStatus(node, "正在重新连接 ComfyUI…", "");
+            await delay(900);
+          }
+        }
+        if (preflightBase !== state.settings.comfy.baseUrl) throw new Error("服务地址已更改，请重新生成");
         comfyProxyReady = true; hideConnBanner();
       } catch (err) {
-        comfyProxyReady = false;
-        setNodeStatus(node, "失败：画布服务未启动", "error");
-        showConnBanner("请双击 start.bat 启动，并保持「Canvas Server」窗口打开，再点生成");
-        toast("画布服务未运行：请双击 start.bat 启动并保持「Canvas Server」窗口打开，再点生成");
+        const reason = err.name === "TimeoutError" ? "检测超时" : errText(err);
+        const message = "ComfyUI 连接失败（" + reason + "），请在设置中检查地址、线路和服务状态";
+        setNodeStatus(node, message, "error");
+        toast(message);
         return;
       }
     }
@@ -11194,10 +11576,10 @@
         }
       }
       const h3 = activePreset?.id === "minimax-h3-wenwu";
-      const clientId = trackedVideo ? uid(h3 ? "h3" : "video") : (localStorage.getItem("canvas-comfy-client-id") || uid("client"));
+      const clientId = trackedVideo ? uid(h3 ? "h3" : "video") : (localStorage.getItem("canvas-comfy-client-id" + relayScope) || uid("client"));
       const submitBase = connection.baseUrl;
       if (trackedVideo) preparedProgress = await prepareComfyVideoSocket(clientId);
-      else localStorage.setItem("canvas-comfy-client-id", clientId);
+      else localStorage.setItem("canvas-comfy-client-id" + relayScope, clientId);
       if (currentProjectId !== projectAtStart || getNode(node.id) !== node || state.settings.comfy.baseUrl !== submitBase) return;
       const submitted = await comfyJson("prompt", { method: "POST", body: JSON.stringify({ prompt: workflow, client_id: clientId }) }, submitBase);
       if (submitted.node_errors && Object.keys(submitted.node_errors).length) throw new Error("工作流节点报错：" + JSON.stringify(submitted.node_errors).slice(0, 180));
@@ -11267,7 +11649,7 @@
       if (submittedImage) recordComfyImageFailure(projectAtStart, submittedImage.lastPromptId, node, submittedImage, err);
       else if (currentProjectId === projectAtStart && getNode(node.id) === node) setNodeStatus(node, "失败：" + errText(err), "error");
       // 失败也要复位 generating，否则节点永远卡在「生成中」、且共享画布 canReceive 被拖住收不到别人的更新
-      const failedPending = pendingNode || (node.pendingNodeId && getNode(node.pendingNodeId));
+      const failedPending = submittedImage;
       if (currentProjectId === projectAtStart) {
         node.generating = false; node.showProgress = false; node.progress = null;
         if (failedPending) {
@@ -11400,7 +11782,7 @@
     upsertGenerationHistory(projectId, "comfy:" + promptId, src, pendingNode, "pending");
     setNodeStatus(pendingNode, "正在重新连接 ComfyUI…", "");
     if (src) setNodeStatus(src, "正在重新连接 ComfyUI…", "");
-    const clientId = (src && src.lastClientId) || pendingNode.lastClientId || localStorage.getItem("canvas-comfy-client-id") || uid("client");
+    const clientId = (src && src.lastClientId) || pendingNode.lastClientId || localStorage.getItem("canvas-comfy-client-id" + relayScope) || uid("client");
     try {
       stopProgressWatch(promptId, null);
       startProgressWatch(promptId, pendingNode, clientId, (src && src.lastWorkflow) || null);
@@ -12123,7 +12505,7 @@
     initCanvasTouches();
     sharedCanvas.config().then(function (config) {
       managedComfy = !!(config.comfyManaged || config.guest);
-      if (managedComfy || !hasSavedComfyBase()) state.settings.comfy.baseUrl = config.comfyBase;
+      if (managedComfy || !hasSavedComfyBase()) state.settings.comfy.baseUrl = localComfyUrl(config.comfyBase);
       void detectComfyProxy();
     }).catch(() => {});
     sharedCanvas.start({
@@ -12158,7 +12540,7 @@
         if (!response.ok || (await response.json()).application !== "infinite-canvas-mobile-v1") throw new Error();
         try { localStorage.setItem(modeKey, "shared"); } catch (_) {}
         location.replace("/index.html?shared=1");
-      } catch (_) { toast("共享画布服务未启动，请在这台电脑开启移动端服务后再进入"); }
+      } catch (_) { toast("无法打开共享工作区，请检查本机画布服务"); }
     }
     button.addEventListener("click", function () {
       if (!nativeShared) { void enterShared(); return; }
@@ -12200,359 +12582,162 @@
     });
   }
 
-  function initRemoteAccountSettings() {
-    const endpoint = "/_canvas/remote-account";
-    const login = document.getElementById("nativeRemoteLogin");
-    const registerForm = document.getElementById("nativeRemoteRegister");
-    const registerBox = document.getElementById("nativeRemoteRegisterBox");
-    const deviceForm = document.getElementById("nativeRemoteDevices");
-    const identities = document.getElementById("nativeRemoteIdentity");
-    const status = document.getElementById("nativeRemoteStatus");
-    const device = deviceForm.elements.device;
-    const exit = document.getElementById("nativeRemoteLogout");
-    const refresh = document.getElementById("nativeRemoteRefresh");
-    const open = document.getElementById("nativeRemoteOpenDevice");
-    const manage = document.getElementById("nativeRemoteManage");
-    const deviceList = document.getElementById("nativeRemoteDeviceList");
-    const shareForm = document.getElementById("nativeRemoteShareForm");
-    const shareDevice = shareForm.elements.device_id;
-    const sharesOut = document.getElementById("nativeRemoteSharesOut");
-    let current = null;
-    let busy = false;
-
-    function render(state) {
-      current = state;
-      const signedIn = !!state?.username;
-      identities.textContent = signedIn ? `已登录 ${state.username}` : "画布账号登录";
-      login.hidden = signedIn;
-      registerBox.hidden = signedIn;
-      deviceForm.hidden = !signedIn;
-      exit.hidden = !signedIn;
-      manage.hidden = !signedIn;
-      const previous = device.value;
-      device.replaceChildren();
-      shareDevice.replaceChildren();
-      for (const item of state?.devices || []) {
-        const name = item.sharedBy ? `${item.name} · ${item.sharedBy} 分享` : item.name;
-        const option = new Option(item.online ? name : `${name}（离线）`, item.id);
-        option.disabled = !item.online;
-        device.add(option);
-      }
-      // 分享下拉只列自己的电脑
-      for (const item of state?.devices || []) {
-        if (item.own) shareDevice.add(new Option(item.name, item.id));
-      }
-      const selected = Array.from(device.options).find(item => item.value === previous && !item.disabled) ||
-        Array.from(device.options).find(item => !item.disabled);
-      device.value = selected?.value || "";
-
-      // 我的电脑列表: 本机可改名/解绑, 别人的电脑仅显示
-      deviceList.replaceChildren();
-      const ownDevices = (state?.devices || []).filter(item => item.own);
-      if (!ownDevices.length) {
-        const hint = document.createElement("p");
-        hint.className = "native-share-hint";
-        hint.textContent = "暂无绑定到该账号的电脑。";
-        deviceList.appendChild(hint);
-      }
-      for (const item of ownDevices) {
-        const row = document.createElement("div");
-        row.className = "native-share-row";
-        const label = document.createElement("strong");
-        label.textContent = item.name + (item.device_key === state?.localDeviceKey ? "（本机）" : "");
-        const actions = document.createElement("div");
-        actions.className = "native-account-actions";
-        const renameBtn = document.createElement("button");
-        renameBtn.type = "button";
-        renameBtn.className = "btn";
-        renameBtn.textContent = "改名";
-        renameBtn.addEventListener("click", () => {
-          const name = window.prompt("给这台电脑起个新名字", item.name);
-          if (name && name.trim()) void run({ action: "rename", name: name.trim() }, "正在修改电脑名称…");
-        });
-        const unbindBtn = document.createElement("button");
-        unbindBtn.type = "button";
-        unbindBtn.className = "btn";
-        unbindBtn.textContent = "解绑";
-        unbindBtn.addEventListener("click", () => {
-          if (!window.confirm("确定解绑本机？下次登录会重新生成设备身份。")) return;
-          void run({ action: "unbind" }, "正在解绑本机…");
-        });
-        // 只能操作本机(其它电脑的改名/解绑需在对方电脑上操作)
-        const isLocal = !!state?.localDeviceKey && item.device_key === state.localDeviceKey;
-        if (isLocal) actions.append(renameBtn, unbindBtn);
-        else {
-          const hint = document.createElement("span");
-          hint.className = "native-share-hint";
-          hint.textContent = "在对方电脑上操作";
-          actions.appendChild(hint);
-        }
-        row.append(label, actions);
-        deviceList.appendChild(row);
-      }
-
-      // 我已分享出去
-      sharesOut.replaceChildren();
-      const outgoing = state?.shares?.outgoing || [];
-      if (!outgoing.length) {
-        const hint = document.createElement("p");
-        hint.className = "native-share-hint";
-        hint.textContent = "还没有分享出去的电脑。";
-        sharesOut.appendChild(hint);
-      }
-      for (const s of outgoing) {
-        const row = document.createElement("div");
-        row.className = "native-share-row";
-        const label = document.createElement("span");
-        label.textContent = `${s.device_name} → ${s.to_username}`;
-        const revokeBtn = document.createElement("button");
-        revokeBtn.type = "button";
-        revokeBtn.className = "btn";
-        revokeBtn.textContent = "撤销";
-        revokeBtn.addEventListener("click", () => void run({ action: "share_revoke", share_id: s.share_id }, "正在撤销分享…"));
-        row.append(label, revokeBtn);
-        sharesOut.appendChild(row);
-      }
-
-      status.classList.remove("error");
-      status.textContent = state?.notice || (signedIn && !selected ? "暂无在线设备。" : "");
-    }
-
-    function setBusy(value) {
-      busy = value;
-      for (const control of login.elements) control.disabled = value;
-      for (const control of registerForm.elements) control.disabled = value;
-      for (const control of shareForm.elements) control.disabled = value;
-      device.disabled = refresh.disabled = exit.disabled = value;
-      open.disabled = value || !device.value;
-    }
-
-    async function request(payload) {
-      const response = await fetch(endpoint, payload ? {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
-      } : { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) {
-        const error = new Error(data.error || "画布账号操作失败");
-        error.status = response.status;
-        throw error;
-      }
-      return data;
-    }
-
-    async function run(payload, message) {
-      if (busy) return;
-      setBusy(true);
-      status.classList.remove("error");
-      status.textContent = message;
-      try {
-        if (payload?.action === "logout") window.chrome.webview.postMessage("canvas-close-remote-device");
-        const data = await request(payload);
-        if (payload?.action === "open") {
-          if (data.local) {
-            document.getElementById("nativeShareDialog").close();
-            status.textContent = "";
-          } else {
-            window.chrome.webview.postMessage(["canvas-open-device", data.deviceOrigin, data.accountOrigin, data.ticket].join("|"));
-            status.textContent = "";
-          }
-        } else {
-          if (payload?.action === "logout" || payload?.action === "unbind") {
-            if (payload.action === "logout") login.reset();
-            registerForm.reset();
-          } else if (current?.username && !data.username) window.chrome.webview.postMessage("canvas-close-remote-device");
-          if (payload?.action === "register") registerForm.reset();
-          if (payload?.action === "share_create") shareForm.reset();
-          render(data);
-        }
-      } catch (failure) {
-        if (failure.status === 401 && current?.username) {
-          window.chrome.webview.postMessage("canvas-close-remote-device");
-          render(null);
-        }
-        status.classList.add("error");
-        status.textContent = failure.message;
-      } finally {
-        setBusy(false);
-      }
-    }
-
-    login.addEventListener("submit", event => {
-      event.preventDefault();
-      const values = Object.fromEntries(new FormData(login));
-      login.elements.password.value = "";
-      void run({ action: "login", ...values }, "正在验证画布账号…");
-    });
-    registerForm.addEventListener("submit", event => {
-      event.preventDefault();
-      const values = Object.fromEntries(new FormData(registerForm));
-      registerForm.elements.password.value = "";
-      void run({ action: "register", ...values }, "正在创建画布账号…");
-    });
-    shareForm.addEventListener("submit", event => {
-      event.preventDefault();
-      if (!shareDevice.value) return;
-      const values = Object.fromEntries(new FormData(shareForm));
-      void run({ action: "share_create", ...values }, "正在分享设备…");
-    });
-    deviceForm.addEventListener("submit", event => {
-      event.preventDefault();
-      if (device.value) void run({ action: "open", device: device.value }, "正在进入画布…");
-    });
-    refresh.addEventListener("click", () => void run(null, "正在刷新设备列表…"));
-    exit.addEventListener("click", () => void run({ action: "logout" }, "正在退出画布账号…"));
-    return () => run(null, "正在读取账号登录状态…");
-  }
-
   function initNativeSharingSettings() {
     if (!nativeDesktop) return;
     const dialog = document.getElementById("nativeShareDialog");
-    const rows = [
-      { mode: "public", prefix: "nativePublic", label: "公网共享" },
-    ].map(row => ({
-      ...row,
-      toggle: document.getElementById(row.prefix + "Switch"),
-      status: document.getElementById(row.prefix + "State"),
-      address: document.getElementById(row.prefix + "Address"),
-      urlField: document.getElementById(row.prefix + "Url"),
-    }));
-    const credentials = document.getElementById("nativePublicCredentials");
-    const codeField = document.getElementById("nativePublicCode");
+    const hub = id => document.getElementById("hub" + id);
+    const form = hub("Form"), inputs = form.elements;
+    const poolForm = document.getElementById("poolForm"), poolInfo = document.getElementById("poolInfo");
+    const panel = document.getElementById("poolPanel"), poolId = document.getElementById("poolId");
+    const poolState = {quota:"额度已用完",idle:"空闲",busy:"忙碌",offline:"离线",timeout:"无响应",waiting:"等待派单",submitting:"提交中",running:"生成中",downloading:"回传中",completed:"已完成",cancelled:"已取消",failed:"失败",uncertain:"请核对提交结果"};
+    async function poolAction(action, fill=false) {
+      const values = {};
+      if (action === "pool-save") for (const el of poolForm.elements) {
+        if (el.name) values[el.name] = el.type==="checkbox" ? el.checked : el.type==="number" ? el.valueAsNumber : el.value.trim();
+      }
+      poolInfo.textContent = "正在读取…";
+      try {
+        const res = await fetch("/_canvas/share",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...values})});
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "算力池暂不可用");
+        if (action==="pool-check") {
+          poolInfo.textContent = data.enabled ? "今日 "+data.used+" / "+data.daily_limit+"\n"+data.devices.map(d=>[d.device,poolState[d.status] || d.status,d.models.join(" / ")].join(" · ")).join("\n") : "本机派单已关闭";
+          return;
+        }
+        if (fill) for (const [key,value] of Object.entries(data.config)) {
+          const field = poolForm.elements.namedItem(key);
+          if (field) { if (field.type==="checkbox") field.checked=value; else field.value=value; }
+        }
+        if (action==="pool-save") void relayAction();
+        poolId.value = data.device || "登录国内共享后可用";
+        poolInfo.textContent = (data.notice ? data.notice+"\n" : "") + (action==="pool-save"?"已保存 · ":"")+"今日 "+data.used+" / "+data.config.limit+" · 原件及参考素材目录\n"+data.folder;
+        const rows=document.getElementById("poolJobs"); rows.replaceChildren();
+        for (const job of data.jobs) {
+          const row=document.createElement("div"); row.className="native-share-row";
+          row.textContent=[job.model.toUpperCase(),job.device,job.job_id.slice(0,6),poolState[job.state],job.error].filter(Boolean).join(" · ");
+          if (job.result && currentProjectId) {
+            const use=document.createElement("button"); use.type="button"; use.className="btn"; use.textContent="加入画布";
+            use.onclick=async()=>{
+              use.disabled=true;
+              try {
+                const r=await fetch("/_canvas/share",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"pool-result",job:job.job_id})});
+                if (!r.ok) throw new Error("找不到原件");
+                const blob=await r.blob();
+                dialog.close();
+                await importCanvasFiles([new File([blob],job.job_id+"."+job.result.split(".").pop(),{type:blob.type})],clipboardPastePoint());
+              } catch (e) { poolInfo.textContent=e.message; } finally { use.disabled=false; }
+            };
+            row.append(use);
+          }
+          rows.append(row);
+        }
+      } catch (e) { poolInfo.textContent=e.message; }
+    }
+    panel.ontoggle=()=>{ if (panel.open) void poolAction("pool-status",true); };
+    document.getElementById("poolCurrent").onclick=()=>{
+      const field=poolForm.elements.namedItem("routes");
+      const url=(state.settings.comfy.baseUrl || "http://127.0.0.1:8188").trim().replace(/\/+$/,"");
+      const lines=field.value.trim().split("\n").filter(Boolean);
+      if (lines.some(line=>line.trim().split(/\s+/)[1]===url)) {
+        poolInfo.textContent="已添加该地址"; return;
+      }
+      lines.push("电脑"+(lines.length+1)+" "+url+" qwen,moss,h3");
+      field.value=lines.join("\n");
+      poolInfo.textContent="请确认该电脑已授权，并删去不支持的模型后保存。";
+    };
+    poolForm.onsubmit=e=>{ e.preventDefault(); void poolAction("pool-save"); };
+    document.getElementById("poolCopy").onclick=()=>copyField(poolId,poolInfo,"本机编号");
+    document.getElementById("poolTest").onclick=()=>poolAction("pool-check");
+    document.getElementById("poolRefresh").onclick=()=>poolAction("pool-status");
+    let hubData, registering = false, writing = false, seq = 0;
+    function setHubMode(create) {
+      registering = create;
+      hub("Mode").textContent = create ? "已有账号，去登录" : "注册新账号";
+      hub("Submit").textContent = create ? "注册并开启共享" : "登录并开启共享";
+      inputs.password.autocomplete = create ? "new-password" : "current-password";
+      hub("Invite").hidden = !create;
+      inputs.invite.required = create && !hubData?.first;
+      inputs.invite.placeholder = hubData?.first ? "首次在原配对电脑注册可留空" : "由中转服务器管理员提供";
+    }
+    async function relayAction(action="relay-status", values={}) {
+      if (writing) return;
+      const ticket = ++seq, change = action !== "relay-status";
+      if (change) {
+        writing = true;
+        hub("Error").hidden = true;
+        hub("Switch").disabled = hub("Submit").disabled = hub("Logout").disabled = true;
+        hub("State").textContent = "正在更新设备…";
+      }
+      try {
+        const response = await fetch("/_canvas/share", {method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({action,...values}),signal:AbortSignal.timeout(18000)});
+        const data = await response.json();
+        if (ticket !== seq) return;
+        if (!response.ok) throw new Error(data.error || "无法连接设备");
+        hubData = data;
+        const bound = !!data.id;
+        form.hidden = bound;
+        hub("PoolStatus").textContent = !data.autoPreference ? "· 自动接单已关闭" :
+          !bound ? "· 登录后自动开启" : !data.enabled ? "· 已暂停" :
+          !data.autoPool ? "· 请检查算力池设置" : !data.online ? "· 正在连接" :
+          "· 自动接单已开启 · 已配对 " + data.poolPeers + " 台";
+        hub("PoolNotice").textContent = data.autoPool ? data.poolSync || "仅接收同账号或手动授权的任务。请保持本机 ComfyUI 运行。" : "";
+        hub("Resync").hidden = !data.autoPool;
+        if (change && panel.open && action!=="relay-pool-sync") void poolAction("pool-status",true);
+        if (!inputs.namedItem("name").value) inputs.namedItem("name").value = data.computer;
+        hub("Bound").hidden = hub("Address").hidden = hub("Switch").hidden = !bound;
+        hub("Switch").setAttribute("aria-checked",String(data.enabled));
+        hub("Url").value = data.url;
+        hub("State").textContent = bound ? [data.user,data.name,data.id.slice(0,6),
+          !data.enabled ? "已关闭" : data.online ? "在线" : data.error || "连接中"].join(" · ") : "登录同一个账号，管理多台电脑";
+        if (change) {
+          inputs.password.value = inputs.invite.value = "";
+          if (!bound) inputs.user.value = "";
+          setHubMode(false);
+        } else if (!bound && !registering) setHubMode(false);
+        openWorkspace.hidden = nativeShared;
+        hub("Open").hidden = hub("Address").hidden = !data.url;
+        if (data.url) hub("Open").href = data.url;
+      } catch (error) {
+        if (ticket !== seq) return;
+        hub("State").textContent = "暂时无法更新设备";
+        hub("Error").hidden = false;
+        hub("Error").textContent = error.message;
+      } finally {
+        if (change) {
+          writing = false;
+          hub("Switch").disabled = hub("Submit").disabled = hub("Logout").disabled = false;
+        }
+      }
+    }
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      void relayAction(registering ? "relay-register" : "relay-bind",Object.fromEntries(new FormData(form)));
+    });
+    hub("SyncForm").onsubmit = event => {
+      event.preventDefault();
+      const field=event.currentTarget.elements.password;
+      void relayAction("relay-pool-sync",{password:field.value});
+      field.value="";
+      hub("Resync").open=false;
+    };
+    dialog.addEventListener("close",()=>{hub("SyncForm").reset();});
+    hub("Mode").onclick = () => setHubMode(!registering);
+    hub("Copy").onclick = () => copyField(hub("Url"),hub("State"),"统一入口");
+    hub("Switch").onclick = () => relayAction("relay-toggle",{enabled:!hubData.enabled});
+    hub("Logout").onclick = () => {
+      if (confirm("停止这台电脑的国内共享并从账号移除？本机项目和素材会保留。")) void relayAction("relay-logout");
+    };
+    dialog.addEventListener("close",()=>{inputs.password.value = inputs.invite.value = "";});
+    setInterval(()=>{if (dialog.open && hubData?.id && hubData.enabled) void relayAction();},3500);
     const openWorkspace = document.getElementById("nativeShareOpen");
-    const accountStatus = document.getElementById("nativeAccountState");
-    const accountSetup = document.getElementById("nativeAccountSetup");
-    const accountAddress = document.getElementById("nativeAccountEndpoint");
-    const accountUrl = document.getElementById("nativeAccountUrl");
-    const accountLink = document.getElementById("nativeAccountOpen");
-    const unbind = document.getElementById("nativeAccountUnbind");
-    const resetAccount = document.getElementById("nativeAccountReset");
-    const accountActions = dialog.querySelectorAll("[data-account-action]");
-    let current = null, busy = false;
     dialog.hidden = false;
-    const refreshRemote = initRemoteAccountSettings();
-
-    function showState(state, error, mode) {
-      current = state;
-      for (const row of rows) {
-        const sharing = row.mode === "public" ? state?.public : state;
-        const rowError = error && (!mode || mode === row.mode);
-        row.toggle.disabled = busy || !(state?.available || sharing?.enabled);
-        row.toggle.setAttribute("aria-checked", String(!!sharing?.enabled));
-        row.urlField.value = sharing?.url || "";
-        row.address.hidden = !row.urlField.value;
-        row.status.textContent = (rowError && error) || sharing?.message || "暂时无法读取共享状态";
-        row.status.classList.toggle("error", !!rowError || !state?.available);
-      }
-      codeField.value = state?.public?.code || "";
-      credentials.hidden = !codeField.value;
-      openWorkspace.hidden = nativeShared || !state?.localReady;
-      const account = state?.account;
-      const accountError = (error && (!mode || mode === "account") && error) || account?.error;
-      accountSetup.hidden = !account || !!(account.role || account.error);
-      unbind.hidden = account?.role !== "device";
-      resetAccount.hidden = account?.role !== "host";
-      accountUrl.value = account?.url || "";
-      accountAddress.hidden = accountLink.hidden = !accountUrl.value;
-      accountLink.href = accountUrl.value;
-      accountStatus.classList.toggle("error", !!accountError);
-      accountStatus.textContent = accountError || (account?.role === "host"
-        ? (account.url ? `${account.username} · ${account.directoryStatus || "账号入口已开启"}` : `${account.username} · 开启公网共享后可登录`)
-        : account?.role === "device"
-          ? (`${account.name} · 已绑定到 ${account.username}` + (state?.public?.enabled ? "" : " · 开启公网共享后可进入"))
-          : (account ? "创建账号入口，或把这台电脑绑定到现有账号。" : "暂时无法读取账号设置"));
-    }
-
-    async function readShareState() {
-      const response = await fetch("/_canvas/share", { cache: "no-store", signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error("无法读取共享状态");
-      return response.json();
-    }
-
-    async function refresh() {
-      if (busy) return;
-      busy = true;
-      for (const row of rows) {
-        row.toggle.disabled = true;
-        row.status.textContent = "正在读取共享状态";
-      }
-      let next = null, error;
-      try { next = await readShareState(); }
-      catch (failure) { error = failure.message; }
-      busy = false;
-      showState(next, error);
-    }
-
     document.querySelectorAll("[data-native-share-settings]").forEach(function (button) {
       button.hidden = false;
       button.addEventListener("click", function () {
         if (!dialog.open) dialog.showModal();
-        void refresh();
-        void refreshRemote();
+        void relayAction();
       });
-    });
-    async function updateSharing(payload, mode, status, message) {
-      if (busy) return false;
-      busy = true;
-      for (const row of rows) row.toggle.disabled = true;
-      for (const action of accountActions) action.disabled = true;
-      status.classList.remove("error");
-      status.textContent = message;
-      let next = current, error;
-      try {
-        const response = await fetch("/_canvas/share", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "无法更新共享状态");
-        next = data;
-      } catch (failure) {
-        error = failure.message;
-        try { next = await readShareState(); } catch (_) { next = null; }
-      }
-      busy = false;
-      for (const action of accountActions) action.disabled = false;
-      showState(next, error, mode);
-      return !error;
-    }
-    for (const row of rows) {
-      row.toggle.addEventListener("click", function () {
-        if (busy || row.toggle.disabled) return;
-        const enabled = !(row.mode === "public" ? current.public?.enabled : current.enabled);
-        const message = enabled ? `正在开启${row.label}，若弹出授权窗口请确认` : `正在关闭${row.label}`;
-        void updateSharing({ mode: row.mode, enabled }, row.mode, row.status, message);
-      });
-      document.getElementById(row.prefix + "Copy").addEventListener("click", () => copyField(row.urlField, row.status, "网址"));
-    }
-    for (const [id, action, message] of [
-      ["nativeAccountCreate", "create-account", "正在创建画布账号"],
-      ["nativeAccountBind", "bind-device", "正在绑定这台电脑"],
-    ]) {
-      const form = document.getElementById(id);
-      form.addEventListener("submit", async event => {
-        event.preventDefault();
-        const fields = Object.fromEntries(new FormData(form));
-        if (await updateSharing({ ...fields, action }, "account", accountStatus, message)) form.reset();
-      });
-    }
-    unbind.addEventListener("click", () => {
-      void updateSharing({ action: "unbind-device" }, "account", accountStatus, "正在解除绑定");
-    });
-    resetAccount.addEventListener("click", () => {
-      const ok = window.confirm(
-        "更换本机账号会删除当前托管的账号（" + (current?.username || "") + "），并让已登录的会话失效。\n" +
-        "共享出去的设备邀请和画布项目、素材都会保留。\n\n" +
-        "确定要更换吗？"
-      );
-      if (!ok) return;
-      void (async () => {
-        if (await updateSharing({ action: "reset-account" }, "account", accountStatus, "正在移除当前账号")) {
-          const details = accountSetup.querySelector("details");
-          if (details) details.open = true;
-          accountStatus.textContent = "原账号已移除，请创建新的画布账号。";
-        }
-      })();
     });
     async function copyField(field, status, label) {
       if (!field.value) return;
@@ -12563,21 +12748,6 @@
       }
       status.textContent = `${label}已复制`;
     }
-    document.getElementById("nativePublicCopyCode").addEventListener("click", () => copyField(codeField, rows[0].status, "访问码"));
-    document.getElementById("nativePublicSaveCode").addEventListener("click", () => {
-      const code = codeField.value.trim();
-      if (!/^[A-Za-z0-9_-]{6,32}$/.test(code)) {
-        rows[0].status.textContent = "访问码需为 6–32 位字母、数字或 - _ 字符";
-        rows[0].status.classList.add("error");
-        return;
-      }
-      void updateSharing({ action: "set-public-code", code }, "public", rows[0].status, "正在保存访问码");
-    });
-    document.getElementById("nativePublicResetCode").addEventListener("click", () => {
-      if (!window.confirm("重置后会生成一个新访问码，当前已登录的设备需要用新码重新进入。确定重置吗？")) return;
-      void updateSharing({ action: "reset-public-code" }, "public", rows[0].status, "正在重置访问码");
-    });
-    document.getElementById("nativeAccountCopy").addEventListener("click", () => copyField(accountUrl, accountStatus, "账号入口"));
     openWorkspace.addEventListener("click", function () {
       dialog.close();
       if (currentProjectId) saveNow();
@@ -12608,6 +12778,15 @@
   showView("cover");
   renderProjectsView();
   setTool("select"); updateStatus();
+  if (relayScope) {
+    const switcher = document.createElement("a");
+    switcher.href = "/";
+    switcher.textContent = "‹ 切换电脑";
+    switcher.className = "btn";
+    switcher.style.cssText = "display:inline-flex;text-decoration:none;margin-bottom:14px";
+    document.getElementById("coverVersion")?.before(switcher);
+  }
+  document.getElementById("transferLine").textContent = relayScope ? "国内中转" : "本机";
   if (sharedCanvas) initSharedWorkspace();
   initNativeWorkspaceSwitch();
   initNativeSharingSettings();

@@ -2,6 +2,57 @@
 .shared-canvas #coverView,
 .shared-canvas #projectsView { height: 100dvh; }
 
+.shared-canvas .mobile-image-action {
+  background: rgba(26,26,26,.9);
+  border: 1px solid #ffffff45;
+  border-radius: 18px;
+  color: #f4f4f4;
+  font: inherit;
+  font-size: 13px;
+  min-height: 36px;
+  padding: 7px 14px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.shared-canvas :is(.mobile-original, .mobile-save) {
+  position: absolute;
+  top: 10px;
+  z-index: 3;
+}
+.shared-canvas .mobile-original { right: 10px; }
+.shared-canvas .mobile-save { left: 10px; }
+.shared-canvas .node:not(.selected) :is(.mobile-original, .mobile-save) { display: none; }
+#mobileSaveDialog {
+  width: min(380px, calc(100vw - 28px));
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 0;
+  color: #f0f0f0;
+  background: #202020;
+  border: 1px solid #464646;
+  border-radius: 20px;
+  box-shadow: 0 18px 64px #0007;
+}
+#mobileSaveDialog::backdrop { background: #0009; }
+#mobileSaveDialog [hidden], .mobile-save-view:empty { display: none; }
+#mobileSaveDialog .modal-head { display: flex; align-items: center; justify-content: space-between; }
+#mobileSaveDialog .inspector-close { width: 34px; height: 34px; }
+.mobile-save-body { padding: 16px 18px 18px; display: grid; gap: 10px; min-width: 0; }
+.mobile-save-name { font-size: 13px; color: #ccc; overflow-wrap: anywhere; margin-bottom: 4px; }
+.mobile-save-body .btn { min-height: 46px; font-size: 15px; border-radius: 12px; justify-content: center; text-decoration: none; }
+.mobile-save-body a.btn.accent { background: #fafafa; color: #171717; border-color: transparent; font-weight: 600; }
+.mobile-save-body p { color: #bcbcbc; font-size: 13px; line-height: 1.6; margin: 3px 0 0; }
+.mobile-save-view :is(img, video) {
+  display: block;
+  width: 100%;
+  max-height: 42dvh;
+  object-fit: contain;
+  background: #111;
+  border-radius: 10px;
+  user-select: auto;
+  -webkit-touch-callout: default;
+}
+
 #sharedSyncBar:not([hidden]) {
   position: fixed;
   z-index: 26;

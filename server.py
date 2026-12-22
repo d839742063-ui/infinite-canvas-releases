@@ -3,7 +3,6 @@
 
 import base64
 import http.client
-import ipaddress
 from collections import deque
 import json
 import os
@@ -11,6 +10,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import hashlib
+from pathlib import Path
 import socket
 import ssl
 import threading
@@ -19,6 +21,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from canvas_transfer import TransferManager
+
+# Uploads have their own lifecycle. No generation request is retried here.
+TRANSFER_MANAGER = TransferManager()
+TRANSFER_STARTS = {}
+TRANSFER_LOCK = threading.Lock()
 
 PORT = int(os.environ.get("CANVAS_PORT", "8123"))
 DIRECTORY = os.path.dirname(os.path.abspath(__file__))
@@ -56,18 +64,51 @@ TELA_STATE = {"proc": None, "log": deque(maxlen=120), "last_error": ""}
 
 
 def tela_load_config():
-    """Read tela folder/base/vram overrides written by the canvas UI."""
-    cfg = {"folder": TELA_FOLDER, "base": TELA_DEFAULT_BASE, "vram": TELA_VRAM, "quant": TELA_QUANT_DEFAULT}
+    """Read tela exe/folder/base/vram overrides written by the canvas UI."""
+    cfg = {"exe": "", "folder": TELA_FOLDER, "base": TELA_DEFAULT_BASE, "vram": TELA_VRAM, "quant": TELA_QUANT_DEFAULT}
     try:
         with open(TELA_CONFIG_FILE, "r", encoding="utf-8") as fp:
             saved = json.load(fp)
         if isinstance(saved, dict):
-            for key in ("folder", "base", "vram", "quant"):
+            for key in ("exe", "folder", "base", "vram", "quant"):
                 if isinstance(saved.get(key), str) and saved[key].strip():
                     cfg[key] = saved[key].strip()
     except (OSError, ValueError):
         pass
+    try:
+        cfg["base"] = local_comfy(cfg["base"])
+    except ValueError:
+        cfg["base"] = "http://127.0.0.1:8765"
     return cfg
+
+
+def tela_resolve_paths(cfg):
+    """Locate tela.exe and its package root.
+
+    A custom ``exe`` (full path to tela.exe) takes priority so the bundle can be
+    moved to another machine: the models/ffmpeg folders are found by walking up
+    from the exe to the ancestor that contains a ``models`` directory. When no
+    exe is set, fall back to the legacy ``folder/engine/bin/tela.exe`` layout.
+    """
+    exe_cfg = str(cfg.get("exe") or "").strip()
+    if exe_cfg:
+        exe = os.path.abspath(os.path.expandvars(os.path.expanduser(exe_cfg)))
+        cur = os.path.dirname(exe)
+        folder = os.path.dirname(os.path.dirname(os.path.dirname(exe)))
+        for _ in range(6):
+            if os.path.isdir(os.path.join(cur, "models")):
+                folder = cur
+                break
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
+    else:
+        folder = os.path.abspath(cfg["folder"])
+        exe = os.path.join(folder, "engine", "bin", "tela.exe")
+    ffmpeg = os.path.join(folder, "ffmpeg", "bin")
+    models = os.path.join(folder, "models")
+    return exe, folder, ffmpeg, models
 
 
 def tela_quant_args(quant):
@@ -83,10 +124,13 @@ def tela_quant_args(quant):
 
 def tela_save_config(payload):
     cfg = tela_load_config()
-    for key in ("folder", "base", "vram", "quant"):
+    for key in ("exe", "folder", "base", "vram", "quant"):
         value = (payload or {}).get(key)
         if isinstance(value, str) and value.strip():
             cfg[key] = value.strip()
+        elif key == "exe":
+            cfg[key] = ""
+    cfg["base"] = local_comfy(cfg["base"])
     with open(TELA_CONFIG_FILE, "w", encoding="utf-8") as fp:
         json.dump(cfg, fp, ensure_ascii=False, indent=2)
     return cfg
@@ -125,14 +169,11 @@ def tela_start():
     if tela_alive(ready=True):
         return {"ok": True, "status": "already-running"}
     cfg = tela_load_config()
-    folder = os.path.abspath(cfg["folder"])
-    exe = os.path.join(folder, "engine", "bin", "tela.exe")
-    ffmpeg = os.path.join(folder, "ffmpeg", "bin")
-    models = os.path.join(folder, "models")
+    exe, folder, ffmpeg, models = tela_resolve_paths(cfg)
     if not os.path.isfile(exe):
-        raise RuntimeError("找不到 tela.exe，请在画布的 tela 设置里确认引擎文件夹路径")
+        raise RuntimeError("找不到 tela.exe，请在画布 tela 设置里填写正确的「启动文件地址」或确认引擎文件夹路径")
     if not os.path.isdir(models):
-        raise RuntimeError("找不到 models 模型目录，请确认 tela 文件夹完整")
+        raise RuntimeError("找不到 models 模型目录，请确认「启动文件地址」位于完整的 tela 包内（与 models 同级）")
     env = os.environ.copy()
     env["TELA_MODELS"] = models
     env["PATH"] = ffmpeg + os.pathsep + env.get("PATH", "")
@@ -186,22 +227,26 @@ class ApiNoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 API_HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}), ApiNoRedirect())
-COMFY_DIRECT_HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-TAILSCALE_NETWORKS = (
-    ipaddress.ip_network("100.64.0.0/10"),
-    ipaddress.ip_network("fd7a:115c:a1e0::/48"),
-)
+LOCAL_COMFY_ERROR = "仅支持本机 ComfyUI。远程使用请从国内共享入口选择电脑。"
+
+
+def local_comfy(value):
+    """Allow only unambiguous loopback URLs. Never resolve a remote hostname."""
+    if not isinstance(value, str) or len(value) > 1024:
+        raise ValueError(LOCAL_COMFY_ERROR)
+    base = value.strip().rstrip("/")
+    try:
+        url = urllib.parse.urlsplit(base)
+        if (not re.fullmatch(r"https?://(?:127[.]0[.]0[.]1|localhost|\[::1\])(?::[0-9]{1,5})?(?:/[a-zA-Z0-9._~-]+)*", base)
+                or url.port == 0 or any(p in (".", "..") for p in url.path.split("/"))):
+            raise ValueError()
+    except ValueError:
+        raise ValueError(LOCAL_COMFY_ERROR) from None
+    return base.replace("://localhost", "://127.0.0.1", 1)
 
 
 def open_comfy_request(request, timeout):
-    hostname = urllib.parse.urlsplit(request.full_url).hostname
-    try:
-        address = ipaddress.ip_address(hostname)
-    except ValueError:
-        address = None
-    if address is not None and any(address in network for network in TAILSCALE_NETWORKS):
-        return COMFY_DIRECT_HTTP.open(request, timeout=timeout)
-    return urllib.request.urlopen(request, timeout=timeout)
+    return API_HTTP.open(request, timeout=timeout)
 
 
 class ApiProxyError(Exception):
@@ -343,7 +388,7 @@ class CanvasHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def is_local_api(self):
-        return getattr(self, "path", "").startswith(("/ark/", "/deepseek/", "/tela/", "/tela-control/"))
+        return getattr(self, "path", "").startswith(("/ark/", "/deepseek/", "/tela/", "/tela-control/", "/comfy/transfer/"))
 
     def log_request(self, code="-", size="-"):
         if not self.is_local_api():
@@ -388,8 +433,11 @@ class CanvasHandler(SimpleHTTPRequestHandler):
         if not base:
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             base = (qs.get("__base") or ["http://127.0.0.1:8188"])[0]
-        if not base.startswith(("http://", "https://")):
-            self.json_error(400, {"error": "X-Comfy-Base must start with http:// or https://"})
+        try:
+            base = local_comfy(base)
+        except ValueError:
+            self.close_connection = True
+            self.json_error(400, {"error": LOCAL_COMFY_ERROR})
             return
         u = urllib.parse.urlparse(base)
         host = u.hostname or "127.0.0.1"
@@ -466,7 +514,9 @@ class CanvasHandler(SimpleHTTPRequestHandler):
             browser_to_upstream.join(timeout=1)
 
     def do_POST(self):
-        if self.path.startswith("/ark/"):
+        if self.path.startswith("/comfy/transfer/"):
+            self.comfy_transfer()
+        elif self.path.startswith("/ark/"):
             self.ark_proxy("POST")
         elif self.path.startswith("/deepseek/"):
             self.deepseek_chat()
@@ -478,6 +528,128 @@ class CanvasHandler(SimpleHTTPRequestHandler):
             self.proxy("POST")
         else:
             super().do_POST()
+
+    def comfy_transfer(self):
+        """Start, poll or cancel uploads from the same browser tab and session."""
+        action = urllib.parse.urlsplit(self.path).path.removeprefix("/comfy/transfer/")
+        client = self.headers.get("X-Canvas-Transfer", "")
+        if (not self.api_same_origin() or self.headers.get("X-Canvas-Client") != "1"
+                or not re.fullmatch(r"[a-f0-9]{32}", client)):
+            self.close_connection = True
+            self.api_reply(403, {"error": "请从画布发起传输"})
+            return
+        scope = getattr(self, "relay_prefix", "")
+        owner = hashlib.sha256(f"{id(self.server)}:{scope}:{client}".encode()).hexdigest()
+        try:
+            if action == "start":
+                result = self.start_transfer(owner)
+            elif action in ("status", "cancel"):
+                body = json.loads(self.api_read_body("素材传输", 1024))
+                if not isinstance(body, dict):
+                    raise ValueError()
+                if action == "cancel" and re.fullmatch(r"[a-f0-9]{32}", str(body.get("key", ""))):
+                    # The browser may cancel before the response to start arrives.
+                    key = (owner, body["key"])
+                    with TRANSFER_LOCK:
+                        entry = TRANSFER_STARTS.get(key)
+                        if not entry and len(TRANSFER_STARTS) < 1024:
+                            TRANSFER_STARTS[key] = (time.monotonic() + 120, None)
+                    if not entry or entry[1] is None:
+                        self.api_reply(200, {"state": "cancelled"})
+                        return
+                    body["id"] = entry[1]
+                if not isinstance(body.get("id"), str):
+                    raise ValueError()
+                fn = TRANSFER_MANAGER.status if action == "status" else TRANSFER_MANAGER.cancel
+                result = fn(owner, body["id"])
+            else:
+                raise ApiProxyError(404, "没有这项传输操作")
+            self.api_reply(200, result)
+        except ApiProxyError as error:
+            self.close_connection = True
+            self.api_reply(error.status, {"error": str(error)})
+        except (KeyError, ValueError, TypeError, RuntimeError, OSError) as error:
+            self.close_connection = True
+            if isinstance(error, KeyError):
+                self.api_reply(404, {"error": "传输记录已失效，请重新上传"})
+            elif isinstance(error, (OSError, RuntimeError)):
+                self.api_reply(503, {"error": "暂时无法接收素材，请检查可用磁盘空间或稍后重试"})
+            else:
+                self.api_reply(400, {"error": "请检查文件名、ComfyUI 地址及鉴权参数"})
+
+    def start_transfer(self, owner):
+        lengths = self.headers.get_all("Content-Length", [])
+        if self.headers.get("Transfer-Encoding") or len(lengths) != 1 or not re.fullmatch(r"\d{1,12}", lengths[0]):
+            raise ValueError()
+        length = int(lengths[0])
+        meta = json.loads(urllib.parse.unquote(self.headers.get("X-Canvas-File", "")))
+        if not isinstance(meta, dict) or not all(isinstance(meta.get(k), str) for k in
+                                                ("name", "mime", "query", "subfolder", "key", "asset")):
+            raise ValueError()
+        auth = meta.get("auth", {})
+        if (not isinstance(auth, dict) or not all(isinstance(v, str) for v in auth.values())
+                or not re.fullmatch(r"[a-f0-9]{32}", meta["key"])):
+            raise ValueError()
+        base = self.headers.get("X-Comfy-Base", "http://127.0.0.1:8188").rstrip("/")
+        base = local_comfy(base)
+        path, temporary = None, False
+        if meta["asset"]:
+            if length or not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", meta["asset"]):
+                raise ValueError()
+            # Only shared workspace IDs are allowed, never a browser-supplied path.
+            workspace = getattr(self.server, "workspace", None)
+            if not workspace:
+                mobile = getattr(getattr(self.server, "sharing", None), "server", None)
+                workspace = getattr(mobile, "workspace", None)
+            if not workspace:
+                raise ApiProxyError(409, "共享服务暂不可用，请重新打开共享画布")
+            path = workspace.assets / (meta["asset"] + ".bin")
+            if not path.is_file() or path.is_symlink() or path.stat().st_size != meta.get("size"):
+                raise ApiProxyError(409, "共享素材尚未同步完成，请重新同步")
+        else:
+            if not length or length != meta.get("size"):
+                raise ValueError()
+            # Stream the loopback body to disk instead of keeping entire videos in RAM.
+            previous = self.connection.gettimeout()
+            self.connection.settimeout(40)
+            try:
+                with tempfile.NamedTemporaryFile(prefix="canvas-input-", delete=False) as output:
+                    path = Path(output.name)
+                    remaining = length
+                    while remaining:
+                        chunk = self.rfile.read(min(256 * 1024, remaining))
+                        if not chunk:
+                            raise ApiProxyError(400, "素材传输中断")
+                        output.write(chunk)
+                        remaining -= len(chunk)
+                temporary = True
+            except (OSError, ApiProxyError):
+                if path:
+                    path.unlink(missing_ok=True)
+                raise
+            finally:
+                self.connection.settimeout(previous)
+        try:
+            # An acknowledgement may be lost after start. Reuse the original task.
+            key = (owner, meta["key"])
+            with TRANSFER_LOCK:
+                now = time.monotonic()
+                for old, (expires, _) in list(TRANSFER_STARTS.items()):
+                    if expires < now:
+                        TRANSFER_STARTS.pop(old, None)
+                if key in TRANSFER_STARTS:
+                    if TRANSFER_STARTS[key][1] is None:
+                        raise ApiProxyError(409, "已取消上传")
+                    return TRANSFER_MANAGER.status(owner, TRANSFER_STARTS[key][1])
+                result = TRANSFER_MANAGER.start(owner, base, auth, path, meta["name"], meta["mime"],
+                                                cleanup=temporary, ips=getattr(self, "comfy_ips", None),
+                                                query=meta["query"], subfolder=meta["subfolder"])
+                temporary = False
+                TRANSFER_STARTS[key] = (now + 300, result["id"])
+                return result
+        finally:
+            if temporary:
+                path.unlink(missing_ok=True)
 
     def do_DELETE(self):
         if self.path.startswith("/tela/"):
@@ -772,8 +944,11 @@ class CanvasHandler(SimpleHTTPRequestHandler):
 
     def proxy(self, method):
         base = self.headers.get("X-Comfy-Base", "http://127.0.0.1:8188").rstrip("/")
-        if not base.startswith("http://") and not base.startswith("https://"):
-            self.json_error(400, {"error": "X-Comfy-Base must start with http:// or https://"})
+        try:
+            base = local_comfy(base)
+        except ValueError:
+            self.close_connection = True
+            self.json_error(400, {"error": LOCAL_COMFY_ERROR})
             return
 
         target_path = self.path[len("/comfy"):]
@@ -792,7 +967,8 @@ class CanvasHandler(SimpleHTTPRequestHandler):
 
         req = urllib.request.Request(url, data=body, headers=headers, method=method)
         try:
-            with self.open_comfy_http(req, timeout=55 if stream_media else 300) as resp:
+            check = target_path.split("?", 1)[0] == "/system_stats"
+            with self.open_comfy_http(req, timeout=55 if stream_media else 10 if check else 300) as resp:
                 if stream_media:
                     self.stream_comfy_media(resp)
                     return

@@ -38,15 +38,14 @@ try {
     foreach ($file in @('canvas_packaged_launcher.py', 'canvas.ico', '安装与使用.txt')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $releasePayload
     }
-    Copy-Item -LiteralPath (Join-Path $releaseRepo 'server.py') -Destination $releasePayload
+    foreach ($file in @('server.py', 'canvas_transfer.py')) {
+        Copy-Item -LiteralPath (Join-Path $releaseRepo $file) -Destination $releasePayload
+    }
     $mobilePayload = Join-Path $releasePayload 'mobile'
     New-Item -ItemType Directory -Path $mobilePayload | Out-Null
-    foreach ($file in @('server.py','desktop_sharing.py','desktop_account.py','central_account.py','accounts.py','account_directory.py','account_pages.py','client.js','mobile.css','manifest.webmanifest','icon-192.png','icon-512.png')) {
+    foreach ($file in @('server.py','relay.py','pool.py','canvas_mcp.py','pool_comfy.py','pool_presets.json','relay-ca.crt','desktop_sharing.py','client.js','mobile.css','manifest.webmanifest','icon-192.png','icon-512.png')) {
         Copy-Item -LiteralPath (Join-Path $releaseRepo ('mobile/' + $file)) -Destination $mobilePayload
     }
-    # 整套账号系统已停用（访问码模式）：不注入 central-account.json / account-directory.json，
-    # 避免安装包内残留任何账号入口。central_mode() 与 directory_origin() 缺失配置时均返回空。
-
     $desktopSdkFiles = @(
         'lib/net462/Microsoft.Web.WebView2.Core.dll',
         'lib/net462/Microsoft.Web.WebView2.WinForms.dll',
@@ -69,7 +68,6 @@ try {
     Copy-Item -LiteralPath (Join-Path $releaseWebViewSdk 'NOTICE.txt') -Destination (Join-Path $releasePayload 'WebView2-NOTICE.txt')
     $desktopExe = Join-Path $releasePayload 'InfiniteCanvas.exe'
     $desktopSource = Join-Path $PSScriptRoot 'desktop/CanvasDesktop.cs'
-    $remoteDesktopSource = Join-Path $PSScriptRoot 'desktop/RemoteCanvasWindow.cs'
     $desktopIcon = Join-Path $releasePayload 'canvas.ico'
     $desktopCore = Join-Path $releasePayload 'Microsoft.Web.WebView2.Core.dll'
     $desktopWinForms = Join-Path $releasePayload 'Microsoft.Web.WebView2.WinForms.dll'
@@ -77,7 +75,7 @@ try {
         '/nologo', '/target:winexe', '/platform:x64', '/langversion:5', '/optimize+', '/warnaserror+', '/codepage:65001'
         ('/out:' + $desktopExe), ('/win32icon:' + $desktopIcon)
         '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll'
-        ('/reference:' + $desktopCore), ('/reference:' + $desktopWinForms), $desktopSource, $remoteDesktopSource
+        ('/reference:' + $desktopCore), ('/reference:' + $desktopWinForms), $desktopSource
     )
     & $releaseCsc @desktopArguments
     if ($LASTEXITCODE -ne 0) { throw 'Desktop window compilation failed.' }
@@ -89,6 +87,13 @@ try {
     )
     & $releaseCsc @updateArguments
     if ($LASTEXITCODE -ne 0) { throw 'Update helper compilation failed.' }
+    $thumbnailArguments = @(
+        '/nologo', '/target:exe', '/platform:x64', '/langversion:5', '/optimize+', '/warnaserror+', '/codepage:65001'
+        ('/out:' + (Join-Path $mobilePayload 'CanvasThumbnail.exe')), '/reference:System.Drawing.dll'
+        (Join-Path $PSScriptRoot 'desktop/CanvasThumbnail.cs')
+    )
+    & $releaseCsc @thumbnailArguments
+    if ($LASTEXITCODE -ne 0) { throw 'Mobile preview helper compilation failed.' }
 
     $launchHint = '请从开始菜单重新打开「无限画布」，并确认 ComfyUI 已启动'
     $page = $page.Replace('请双击 start.bat 启动，并保持「Canvas Server」窗口打开，再点生成', $launchHint)

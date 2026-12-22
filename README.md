@@ -1,40 +1,37 @@
-# 无限画布 · 桌面版
+# 无限画布 2.4.1
 
-一个纯本地的节点式创作画布：把文本、图片、视频、音频和本地 ComfyUI 工作流放进同一张画布，按项目独立保存，内容都留在自己的电脑上。
+节点式创作桌面应用，支持文本、图片、视频、音频素材和 ComfyUI 工作流。Windows 桌面版提供独立窗口、国内共享和 MiaoBot 算力池。
 
-## 功能
+## 本版更新
 
-- 节点画布：文字 / 图片 / 视频 / 音频 / 便签，可自由摆放、连线、分组
-- 内置工作流：Qwen-Image 生图、局部重绘、元素移除、MOSS 文生图、SeedVR2 放大、MiniMax H3 视频，以及轻量 Tela H3 引擎（独立服务 + 可视化参数）
-- 本地服务 `server.py`：静态托管 + ComfyUI / Tela 同源代理，避免跨域问题
-- 移动端共享：通过 Tailscale 组网或公网 Funnel + 访问码，让手机 / iPad 打开同一张画布
-- Windows 打包：NSIS 安装包 + WebView2 桌面壳 + 嵌入式 Python
+- 登录国内共享账号后，桌面画布自动启动接单服务，并与同账号在线电脑配对。接单电脑无需安装 MiaoBot 或填写设备编号。
+- MiaoBot 通过 `canvas-pool` MCP 查询设备并派发 Qwen、MOSS 图片和 H3 视频任务，结果原件回传调度电脑。
+- 可在「共享设置 → MiaoBot 算力池」关闭自动接单、设置模型、每日限额和接单时段。跨账号授权保留在高级设置。
+- 跨电脑连接统一经国内中转。项目和媒体保存在电脑上，中转在内存中转发媒体。
 
-## 目录结构
+## 使用
 
-| 路径 | 说明 |
-| --- | --- |
-| `index.html` | 画布主程序（单文件前端） |
-| `server.py` | 本地服务与同源 API 代理 |
-| `mobile/` | 移动端页面、共享与账号模块 |
-| `packaging/windows/` | Windows 打包脚本、NSIS 配置、桌面壳（C#） |
-| `tela-bridge/` | Tela 引擎的 ComfyUI 自定义节点桥接（薄封装，仅源码） |
-| `交接文档-给下一个Agent.md` | 项目技术交接文档 |
-| `使用说明.txt` | 使用说明 |
+从 [Releases](https://github.com/d839742063-ui/infinite-canvas-releases/releases) 下载 Windows x64 安装包。启动本机 ComfyUI，默认地址为 `http://127.0.0.1:8188`。
 
-## 运行（开发模式）
+1. 在调度电脑配置 MiaoBot 的 `canvas-pool` MCP。其他电脑只需安装画布并启动对应的 ComfyUI 和模型。
+2. 各电脑在「共享设置 → 国内共享」登录同一画布账号，保持共享开启。
+3. 在 MiaoBot 中调用 `list_devices` 查看设备，再按需要调用 `generate_image` 或 `generate_video`。
+4. 已登录旧版的电脑升级后，如未自动配对，在两端在线时到「MiaoBot 算力池 → 同步已登录的电脑」验证一次账号密码。临时会话和密码不写入磁盘。
 
-```bat
-python server.py
-```
+两端均需运行画布，接单端须运行本机 ComfyUI。模型、插件、任务限额和时段影响接单。已提交到 ComfyUI 的任务可能继续执行。详细说明见 [MiaoBot 算力池](docs/MiaoBot算力池-使用说明.md)。
 
-浏览器打开 `http://127.0.0.1:8123/index.html`。生图/视频功能需要你本机另起 ComfyUI（默认 `127.0.0.1:8188`）。
+## 开发
 
-> 注意：仓库中的 `packaging/windows/account-directory.json` 与 `central-account.json` 已做占位符脱敏，实际使用时请填入你自己的服务地址。
+- `index.html` 为画布界面，`server.py` 提供本地 API。
+- `mobile/` 包含共享工作区、国内连接和 MCP 算力池。
+- `packaging/windows/` 包含 Windows 桌面壳、NSIS 安装脚本和打包脚本。
+- `relay_trial/` 包含中转服务源码和启动器。部署需自行配置服务器证书、路径和账号数据。
+- `tests/` 包含本地和回环集成测试。部分 TLS 测试需要本地测试证书，详见 [开发说明](docs/开发说明.md)。
 
-## 安全说明
+本地开发可运行 `python server.py`，打开 `http://127.0.0.1:8123/index.html`。桌面打包使用 `packaging/windows/build.ps1`，需要 NSIS、官方嵌入式 Python、WebView2 SDK 和 Microsoft WebView2 安装程序。
 
-- Tela H3 的 26GB 模型权重、VAE、自签证书私钥、历史安装包与备份均未包含在仓库中，请自行准备。
-- 本仓库不含任何 token、密码或私钥。
+## 安全与范围
 
-版本：2.1.9
+仅绑定受信任的电脑。使用自行部署的中转时须同步配置客户端证书信任、指纹与服务地址。仓库不包含账号数据库、私钥、模型权重、用户素材、安装包或运行缓存。公开的 `mobile/relay-ca.crt` 是客户端验证所需的 CA 公共证书。
+
+许可证见 [LICENSE](LICENSE)。
