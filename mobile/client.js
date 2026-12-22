@@ -1,6 +1,30 @@
 (function () {
   "use strict";
 
+  // Older tablet browsers may lack the newer AbortSignal helpers. A missing
+  // timeout used to reject the first workspace request before fetch ran.
+  if (typeof AbortSignal !== "undefined" && typeof AbortController !== "undefined") {
+    if (!AbortSignal.timeout) AbortSignal.timeout = function (milliseconds) {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("请求超时", "TimeoutError")), milliseconds);
+      return controller.signal;
+    };
+    if (!AbortSignal.any) AbortSignal.any = function (signals) {
+      const controller = new AbortController(), listeners = [];
+      const cleanup = () => listeners.forEach(([signal, listener]) => signal.removeEventListener("abort", listener));
+      for (const signal of signals) {
+        if (signal.aborted) { controller.abort(signal.reason); cleanup(); break; }
+        const listener = () => { controller.abort(signal.reason); cleanup(); };
+        listeners.push([signal, listener]);
+        signal.addEventListener("abort", listener, { once: true });
+      }
+      return controller.signal;
+    };
+    if (!AbortSignal.prototype.throwIfAborted) AbortSignal.prototype.throwIfAborted = function () {
+      if (this.aborted) throw this.reason || new DOMException("请求已取消", "AbortError");
+    };
+  }
+
   const scope = location.pathname.match(/^\/d\/[a-f0-9]{24}(?=\/)/)?.[0] || "";
   const metaKey = "infinite-canvas-shared-sync-v1" + scope;
   if (scope) {

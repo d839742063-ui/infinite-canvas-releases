@@ -1238,7 +1238,7 @@
   </div>
   <div class="cover-release">
     <button id="checkCanvasUpdates" class="btn" type="button" hidden>检查更新</button>
-    <p id="coverVersion" class="cover-version">版本 2.4.1</p>
+    <p id="coverVersion" class="cover-version">版本 2.4.2</p>
   </div>
 </section>
 
@@ -2612,8 +2612,8 @@
       " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
   }
 
-  function saveProjects(sync = true) {
-    try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(projectStore)); }
+  function saveProjects(sync = true, persist = true) {
+    try { if (persist) localStorage.setItem(PROJECTS_KEY, JSON.stringify(projectStore)); }
     catch (err) { /* ignore quota errors here */ }
     renderAssetLibrary();
     if (sync) sharedCanvas?.queue();
@@ -3214,7 +3214,7 @@
     clearTimeout(saveTimer); saveTimer = 0; saveSettings();
     try {
       const snapshot = serializeState();
-      if (currentProjectId || state.nodes.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      if (!sharedCanvas && (currentProjectId || state.nodes.length)) localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
       if (currentProjectId) {
         const project = getProject(currentProjectId);
         if (project) {
@@ -12348,8 +12348,10 @@
     }
     if (next) canvasProjectName.textContent = next.name;
     if (!getFolder(currentFolderId)) currentFolderId = "all";
-    saveProjects(false);
-    renderProjectsView();
+    // The received workspace is already persisted on the host. Avoid a
+    // synchronous full-workspace localStorage write during tablet startup.
+    saveProjects(false, false);
+    if (!projectsView.classList.contains("hidden")) renderProjectsView();
   }
 
   const sharedPhoneSize = window.matchMedia("(max-width: 720px) and (pointer: coarse)");
@@ -12440,6 +12442,18 @@
     }
     window.addEventListener("pointerup", release, { capture: true, passive: false });
     window.addEventListener("pointercancel", release, { capture: true, passive: false });
+    function clearTouches() {
+      if (!points.size && !consumed && !gesture) return;
+      cancelPress();
+      points.clear();
+      gesture = null;
+      consumed = false;
+      anchor = null;
+      resetInteraction();
+    }
+    window.addEventListener("blur", clearTouches);
+    window.addEventListener("pagehide", clearTouches);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) clearTouches(); });
   }
 
   function initSharedWorkspace() {
