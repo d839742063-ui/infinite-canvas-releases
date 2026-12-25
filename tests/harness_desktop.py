@@ -20,12 +20,6 @@ with tempfile.TemporaryDirectory() as temp, desk.ThreadingHTTPServer(("127.0.0.1
     base = f"http://127.0.0.1:{server.server_port}"
     mock = Path(shutil.copy(ROOT/"tests/harness_mock.mjs", temp))
     browser_node = shutil.which("node")
-    if len(sys.argv)>1:
-        # Only the browser driver uses the test machine's Node. The app has no system Node or npm.
-        os.environ["LOCALAPPDATA"] = temp
-        os.environ["PATH"] = str(Path(os.environ["SystemRoot"]) / "System32")
-        assert shutil.which("node") is None
-        assert Path(canvas_harness.runtime()[0]) == Path(sys.argv[1]).resolve()/"harness/node.exe"
     node,*args=canvas_harness.runtime()
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:

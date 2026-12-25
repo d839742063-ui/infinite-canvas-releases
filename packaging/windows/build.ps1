@@ -2,8 +2,7 @@
     [Parameter(Mandatory)][string] $Compiler,
     [Parameter(Mandatory)][string] $PythonZip,
     [Parameter(Mandatory)][string] $WebViewSdk,
-    [Parameter(Mandatory)][string] $WebViewBootstrapper,
-    [string] $HarnessTools
+    [Parameter(Mandatory)][string] $WebViewBootstrapper
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,7 +38,7 @@ try {
     foreach ($file in @('canvas_packaged_launcher.py', 'canvas.ico', '安装与使用.txt')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $releasePayload
     }
-    foreach ($file in @('server.py', 'canvas_transfer.py', 'canvas_harness.py','roughcut.mjs')) {
+    foreach ($file in @('server.py', 'canvas_transfer.py', 'canvas_harness.py', 'roughcut.mjs')) {
         Copy-Item -LiteralPath (Join-Path $releaseRepo $file) -Destination $releasePayload
     }
     $vendor = New-Item -ItemType Directory -Path (Join-Path $releasePayload 'vendor')
@@ -116,9 +115,6 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $releasePayload 'index.html'), $page, [System.Text.UTF8Encoding]::new($false))
 
     $releasePythonExe = Join-Path $releaseRuntime 'python.exe'
-    if (!$HarnessTools) { $HarnessTools = Join-Path (Split-Path -Parent $releasePython) 'harness' }
-    & $releasePythonExe -B (Join-Path $PSScriptRoot 'package_harness.py') $HarnessTools (Join-Path $releasePayload 'harness')
-    if ($LASTEXITCODE -ne 0) { throw 'Bundling the private Harness runtime failed.' }
     # 自测会向 stderr 打印 HTTP 访问日志; PS5.1 在 ErrorActionPreference=Stop 下会把
     # native 命令的 stderr 转成终止错误。仅在自测这一条命令期间临时放宽 EAP,
     # 之后立即恢复, 并只用退出码判定结果。
@@ -134,6 +130,11 @@ try {
 
     $runtimeFiles = Get-ChildItem -LiteralPath $releaseRuntime -File -Recurse
     $runtimeDirs = Get-ChildItem -LiteralPath $releaseRuntime -Directory -Recurse | Sort-Object { $_.FullName.Length } -Descending
+    $runtimeHashes = $runtimeFiles | ForEach-Object {
+        (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + ' ' + $_.FullName.Substring($releaseRuntime.Length + 1)
+    }
+    [IO.File]::WriteAllLines((Join-Path $releaseStage 'runtime.sha256'), [string[]]$runtimeHashes)
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'legacy-files.txt') -Destination $releaseStage
     $uninstallLines = @(
         $runtimeFiles | ForEach-Object {
             'Delete "$INSTDIR\runtime\' + $_.FullName.Substring($releaseRuntime.Length + 1) + '"'

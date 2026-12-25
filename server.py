@@ -811,7 +811,7 @@ class CanvasHandler(SimpleHTTPRequestHandler):
                     ready = True
                 except ValueError:
                     ready = False
-                self.api_reply(200, {"ready": ready, "version": canvas_harness.VERSION, "bundled": canvas_harness.BUNDLE.is_dir()})
+                self.api_reply(200, {"ready": ready, "version": canvas_harness.VERSION})
                 return
             if self.path != "/_canvas/harness/chat":
                 raise ApiProxyError(404, "找不到该 Harness 接口。")

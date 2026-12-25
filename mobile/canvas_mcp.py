@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-VERSION='2.4.7'
+VERSION='2.4.10'
 BASE=Path(os.environ.get('LOCALAPPDATA',Path.home()))/'InfiniteCanvasMobilePreview'/'Pool'
 string={'type':'string'}
 job={'job_id':dict(string,description='提交时返回的任务号')}
@@ -42,7 +42,7 @@ def call(name,args):
         auth=json.loads((BASE/'connection.json').read_text('utf-8'))
     except FileNotFoundError:
         if name=='list_devices':
-            return dict(enabled=False,devices=[],notice='MCP 已连接，尚未启动画布 2.4.7 或更高版本。请打开桌面画布并登录国内共享。')
+            return dict(enabled=False,devices=[],notice='MCP 已连接，尚未启动画布 2.4.10 或更高版本。请打开桌面画布并登录国内共享。')
         raise
     client=http.client.HTTPConnection('127.0.0.1',int(auth['port']),timeout=40)
     try:

@@ -57,6 +57,7 @@ ShowUninstDetails show
 
 Var NoIcons
 Var CanvasUpdateMode
+Var ReuseRuntime
 
 Function .onInit
   SetShellVarContext current
@@ -165,20 +166,33 @@ Section "无限画布"
     SetOutPath "$PLUGINSDIR"
     File /oname=CanvasCloseCheck.exe "payload\CanvasUpdate.exe"
     ClearErrors
-    ExecWait '"$PLUGINSDIR\CanvasCloseCheck.exe" --wait-for-exit "$INSTDIR"' $0
+    File "runtime.sha256"
+    File "legacy-files.txt"
+    ExecWait '"$PLUGINSDIR\CanvasCloseCheck.exe" --check-upgrade "$INSTDIR" "$PLUGINSDIR\runtime.sha256"' $0
     IfErrors upgrade_busy
-    StrCmp $0 "0" install upgrade_busy
+    StrCmp $0 "0" install
+    StrCmp $0 "10" 0 upgrade_busy
+    StrCpy $ReuseRuntime "1"
+    Goto install
 
   upgrade_busy:
     IfSilent +2
-    MessageBox MB_OK|MB_ICONSTOP "无限画布的后台组件仍在退出。请从系统托盘右键退出画布，再重试安装。"
+    MessageBox MB_OK|MB_ICONSTOP "无限画布的后台组件仍在退出。请退出画布。若需更换 Python 运行库，请同时退出使用它的 MiaoBot 后重试。"
     SetErrorLevel 2
     Abort
 
   install:
     Call EnsureWebView2
     SetOutPath "$INSTDIR"
-    File /r "payload\*.*"
+    File /r /x runtime "payload\*.*"
+    StrCmp $ReuseRuntime "1" runtime_ready
+    SetOutPath "$INSTDIR\runtime"
+    File /r "payload\runtime\*.*"
+    SetOutPath "$INSTDIR"
+    runtime_ready:
+    IfFileExists "$PLUGINSDIR\legacy-files.txt" 0 legacy_done
+    ExecWait '"$PLUGINSDIR\CanvasCloseCheck.exe" --clean-legacy "$INSTDIR" "$PLUGINSDIR\legacy-files.txt"' $0
+    legacy_done:
     Delete "$INSTDIR\canvas_network.py"
     Delete "$INSTDIR\mobile\desktop_account.py"
     Delete "$INSTDIR\mobile\account_directory.py"
@@ -300,7 +314,6 @@ Section "Uninstall"
     Delete "$INSTDIR\Uninstall.exe"
     Delete "$INSTDIR\__pycache__\server.cpython-*.pyc"
     RMDir "$INSTDIR\__pycache__"
-    !include "harness-uninstall.nsh"
     !include "runtime-uninstall.nsh"
     RMDir "$INSTDIR\runtime"
     RMDir "$INSTDIR"

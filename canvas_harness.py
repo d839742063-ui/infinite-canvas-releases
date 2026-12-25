@@ -18,23 +18,12 @@ tool-subagent-control tool-subagent tool-subagent-fork tool-workflow tool-web to
 agent-instructions upstream-skills session-telemetry-otel tool-registry-ptc remote-access typert-gateway""".split()
 
 
-BUNDLE = Path(__file__).resolve().parent / "harness"
-ENTRY = Path("node_modules/@deepseek-ai/dsh/lib/bin.js")
-
-
 def runtime():
-    # Installed builds always use their own binaries, including when PATH contains another Node.
-    if BUNDLE.is_dir() or (BUNDLE.parent / "canvas_packaged_launcher.py").is_file():
-        node = BUNDLE / "node.exe"
-        entry = BUNDLE / ENTRY
-        if not node.is_file() or not entry.is_file():
-            raise ValueError("内置 Harness 组件不完整，请重新安装画布。")
-        return [str(node), str(entry), "--profile", "acp"]
     node = shutil.which("node.exe") if os.name == "nt" else shutil.which("node")
     root = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "InfiniteCanvas/harness" / VERSION
-    entry = root / ENTRY
+    entry = root / "node_modules/@deepseek-ai/dsh/lib/bin.js"
     if not node or not entry.is_file():
-        raise ValueError("开发版未找到 Harness 组件，请运行新版桌面客户端。")
+        raise ValueError("未安装 DeepSeek Harness 或 Node.js，请查看「技能与记忆」里的安装说明。")
     return [node, str(entry), "--profile", "acp"]
 
 

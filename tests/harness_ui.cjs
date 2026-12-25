@@ -30,7 +30,14 @@ const assert=require("node:assert/strict");
     await page.click("#deepseekKeyForm button");
     await page.click("#hOpen");
     await page.waitForSelector("#hRuntime:has-text('dsh')");
-    await page.setInputFiles("#hFiles",{name:"SKILL.md",mimeType:"text/markdown",
+    for(const name of ['ksrmj','seedance-clip-writer']){
+      const card=page.locator('#hSkills .hCard').filter({hasText:name});
+      assert.equal(await card.count(),1);
+      assert(await card.locator('input').isChecked());
+      assert((await card.locator('details p').textContent()).length>4000);
+      await card.locator('input').uncheck();
+    }
+    await page.setInputFiles("#hFiles" ,{name:"SKILL.md",mimeType:"text/markdown",
       buffer:Buffer.from("---\nname: 场景延续\ndescription: 检查镜头衔接\n---\nSKILL_TEXT")});
     await page.waitForSelector("#hSkills label:has-text('场景延续')");
     await page.fill("#hMemory","主角穿深灰色风衣");
@@ -73,9 +80,29 @@ const assert=require("node:assert/strict");
     await page.click("#btnBackProjects");
     await create("隔离检查");
     await page.click("#hOpen");
-    assert.equal(await page.locator("#hSkills :checked").count(),0);
-    assert.equal(await page.locator("#hSkills .hCard").count(),2);
+    assert.equal(await page.locator("#hSkills :checked").count(),2);
+    assert.equal(await page.locator("#hSkills .hCard").count(),4);
     assert.equal(await page.inputValue("#hMemory"),"");
+    await page.locator('#hSkills .hCard').filter({hasText:'ksrmj'}).getByText('移除').click();
+    await page.click('#hSave');
+    await page.click('#hOpen');
+    assert.equal(await page.locator('#hSkills .hCard').count(),3);
+    await page.click('#hClose');
+    await page.evaluate(()=>{
+      const key=Object.keys(localStorage).find(k=>k.includes('canvas-harness-v1:') && JSON.parse(localStorage[k]).skills.length===3);
+      const old=JSON.parse(localStorage[key]);
+      delete old.promptSkillsV1;
+      old.skills.find(s=>s.name==='seedance-clip-writer').body='CUSTOM_BODY';
+      localStorage[key]=JSON.stringify(old);
+    });
+    await page.reload();
+    await page.click('#coverEnter');
+    await page.locator('.project-card').filter({hasText:'隔离检查'}).first().click();
+    await page.click('#btnDeepSeek');
+    await page.click('#hOpen');
+    assert.equal(await page.locator('#hSkills .hCard').count(),4);
+    assert.equal(await page.locator('#hSkills :checked').count(),1);
+    assert.equal(await page.locator('#hSkills .hCard').filter({hasText:'CUSTOM_BODY'}).count(),1);
     assert.deepEqual(errors,[]);
     console.log("PASS skills, memory, image context, reload, project isolation");
   } finally {await browser.close()}

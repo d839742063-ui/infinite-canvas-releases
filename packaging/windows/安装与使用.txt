@@ -1,6 +1,6 @@
 ﻿无限画布 · Windows 桌面版
 
-适用于 64 位 Windows 10 / 11。安装包自带 Python、Node.js 和 DeepSeek Harness。
+适用于 64 位 Windows 10 / 11。安装包自带 Python。
 电脑缺少 Microsoft WebView2 运行时时，安装程序会联网补装。运行时就绪后，基础画布功能可以离线使用。
 
 1. 安装后，从桌面或开始菜单打开「无限画布」，画布会显示在独立应用窗口。
@@ -25,4 +25,8 @@
 在画布顶部选择「初始参数设置」，逐个调整模型参数，也可分别指定默认图片和视频模型。点击「保存全部」后，当前电脑新建和连线创建的节点都会采用这些默认值，已有节点及副本不变。
 
 AI 对话
-在「技能与记忆」启用 DeepSeek Harness 并保存，使用自己的 DeepSeek API Key 即可，无需单独安装运行组件。发送请求仍需联网。
+使用自己的 DeepSeek API Key 联网对话。
+
+AI 对话中的技能与记忆可选用单独安装的 DeepSeek Harness。安装说明见「技能与记忆」。画布不附带 Node.js 或 dsh。
+
+「技能与记忆」预置 ksrmj 和 seedance-clip-writer 两份提示词指令，可按项目勾选或移除后保存。

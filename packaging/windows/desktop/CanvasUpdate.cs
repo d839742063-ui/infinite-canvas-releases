@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -12,8 +13,17 @@ internal static class CanvasUpdate
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length == 2 && args[0] == "--wait-for-exit")
-            return WaitForInstalledProcesses(args[1]);
+        if (args.Length == 3 && args[0] == "--check-upgrade")
+        {
+            bool reuse = RuntimeMatches(args[1], args[2]);
+            if (WaitForInstalledProcesses(args[1], reuse) != 0) return 1;
+            return reuse ? 10 : 0;
+        }
+        if (args.Length == 3 && args[0] == "--clean-legacy")
+        {
+            CleanLegacy(args[1], args[2]);
+            return 0;
+        }
         if (args.Length != 3) return 1;
         string installer = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "update.exe");
         string desktop = null;
@@ -92,11 +102,64 @@ internal static class CanvasUpdate
         return result;
     }
 
-    private static int WaitForInstalledProcesses(string directory)
+    private static bool RuntimeMatches(string directory, string manifest)
+    {
+        try
+        {
+            string[] files = File.ReadAllLines(manifest);
+            if (files.Length == 0) return false;
+            using (SHA256 sha = SHA256.Create())
+            foreach (string line in files)
+            {
+                if (line.Length < 66) return false;
+                using (var f = File.OpenRead(Path.Combine(directory, "runtime", line.Substring(65))))
+                    if (BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "") != line.Substring(0,64)) return false;
+            }
+            return true;
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    // Only remove files shipped by the old bundle. Never traverse junctions.
+    private static void CleanLegacy(string directory, string manifest)
+    {
+        string root = Path.GetFullPath(Path.Combine(directory, "harness"));
+        if (!Directory.Exists(root) || !File.Exists(Path.Combine(directory, ".infinite-canvas-install"))) return;
+        var dirs = new HashSet<string>();
+        foreach (string line in File.ReadLines(manifest))
+        {
+            try
+            {
+                string file = Path.GetFullPath(Path.Combine(root,line));
+                if (!file.StartsWith(root + @"\", StringComparison.OrdinalIgnoreCase) || !File.Exists(file)) continue;
+                string parent = Path.GetDirectoryName(file);
+                var chain = new List<string>();
+                while (parent.Length >= root.Length && !dirs.Contains(parent))
+                {
+                    if ((File.GetAttributes(parent) & FileAttributes.ReparsePoint) != 0) break;
+                    chain.Add(parent);
+                    parent = Path.GetDirectoryName(parent);
+                }
+                if (parent.Length >= root.Length && !dirs.Contains(parent)) continue;
+                dirs.UnionWith(chain);
+                File.Delete(file);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        var ordered = new List<string>(dirs);
+        ordered.Sort((a,b) => b.Length.CompareTo(a.Length));
+        foreach (string dir in ordered)
+            try { Directory.Delete(dir, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    private static int WaitForInstalledProcesses(string directory, bool reuse)
     {
         var elapsed = Stopwatch.StartNew();
         foreach (string file in new[] { "InfiniteCanvas.exe", @"runtime\pythonw.exe", @"runtime\python.exe" })
         {
+            if (reuse && file.EndsWith("python.exe", StringComparison.OrdinalIgnoreCase)) continue;
             string expected = Path.GetFullPath(Path.Combine(directory, file));
             foreach (Process process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(file)))
             {
