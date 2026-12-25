@@ -14,6 +14,7 @@ class SharingError(RuntimeError):
 class DesktopSharing:
     def __init__(self, data_dir):
         self.data_dir = data_dir
+        self.device_defaults = (None, "")  # In memory only. Never serialize the credential.
         self.state_file = data_dir / "desktop-sharing.json"
         self.lock = threading.RLock()
         self.server = self.worker = None
@@ -45,6 +46,7 @@ class DesktopSharing:
             try:
                 # Do not reuse the fixed port targeted by legacy reverse proxies.
                 server = MobileServer(0, self.data_dir, "http://127.0.0.1:8188")
+                server.device_defaults = lambda: self.device_defaults
                 server.shared_comfy_base = self.saved_base()
                 worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.15}, daemon=True)
                 worker.start()

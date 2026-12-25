@@ -1346,7 +1346,7 @@
   </div>
   <div class="cover-release">
     <button id="checkCanvasUpdates" class="btn" type="button" hidden>检查更新</button>
-    <p id="coverVersion" class="cover-version">版本 2.4.10</p>
+    <p id="coverVersion" class="cover-version">版本 2.4.11</p>
   </div>
 </section>
 
@@ -1437,7 +1437,7 @@
           <div class="hRow"><strong>技能与记忆</strong><button type="button" id="hClose">取消</button></div>
           <div class="hScroll">
             <div class="hGroup">
-              <div class="hRow"><label><input type="checkbox" id="hEnabled">DeepSeek Harness</label><button id="hRefresh" type="button">重新检测</button></div>
+              <div class="hRow"><label><input type="checkbox" id="hEnabled">启用技能与记忆</label><button id="hRefresh" type="button">重新检测</button></div>
               <p id="hRuntime"></p>
               <details id="hInstall" hidden><summary>安装说明</summary>
                 <p>请安装 Node.js 26.13.1 或更高版本，在 PowerShell 执行下方命令。首次安装 Node.js 后请退出并重启画布，再点重新检测。</p>
@@ -1448,7 +1448,7 @@
             <div class="hGroup">
               <div class="hRow"><strong>项目技能</strong><button type="button" id="hImport">＋ 导入 SKILL.md</button></div>
               <input type="file" id="hFiles" multiple accept=".md,text/markdown" hidden>
-              <p>勾选后模型会按需加载。仅支持文字指令，不运行脚本或读取附件目录。</p>
+              <p>Harness 按需加载，提示词模式直接附带已选正文。仅支持文字指令，不运行脚本或读取附件目录。</p>
               <div id="hSkills" style="display:grid;gap:6px"></div>
             </div>
             <div class="hGroup">
@@ -3452,9 +3452,13 @@
   }
   // Local preferences are copied only by the new-node path, never by restore/import/paste.
   const initialKey = "local-infinite-canvas-initial-v1" + relayScope;
+  const remoteDevice = !!(sharedCanvas && relayScope);
+  const deviceBootstrap = JSON.parse(document.getElementById("deviceDefaults")?.textContent || "{}");
+  let deviceInitial = deviceBootstrap.deviceInitial, deviceKeyReady = !!deviceBootstrap.deviceDeepSeek;
   function readInitialParams() {
     let saved;
     try { saved = JSON.parse(localStorage.getItem(initialKey)); } catch (_) {}
+    if (remoteDevice && deviceInitial && saved?.basedOn !== JSON.stringify(deviceInitial)) saved=deviceInitial;
     return {
       image: getImagePreset(saved?.image).id,
       video: getVideoPreset(saved?.video).id,
@@ -7519,10 +7523,14 @@
   };
   document.getElementById("initialSave").onclick = () => {
     if (!captureInitial()) return;
-    try { localStorage.setItem(initialKey, JSON.stringify(initialDraft)); }
+    try {
+      if (remoteDevice && deviceInitial) initialDraft.basedOn=JSON.stringify(deviceInitial);
+      localStorage.setItem(initialKey, JSON.stringify(initialDraft));
+      publishDeviceDefaults();
+    }
     catch (_) { initialOptions.textContent = "保存失败，请检查本机存储空间。"; return; }
     initialDialog.close();
-    toast("初始参数已保存，仅对本机新建的节点生效");
+    toast(remoteDevice ? "已保存本机覆盖值，电脑修改默认参数后重新同步" : "初始参数已保存，新建节点时生效");
   };
   document.getElementById("initialClose").onclick = document.getElementById("initialCancel").onclick = () => initialDialog.close();
   initialDialog.addEventListener("close", () => { initialDraft = initialPreset = null; initialFields.replaceChildren(); });
@@ -8724,11 +8732,49 @@
     if (Array.from(deepseekModel.options).some(option => option.value === saved?.model)) deepseekPreferredModel = saved.model;
   } catch (_) { /* defaults */ }
 
-  const harnessLocal = !sharedCanvas && ["localhost", "127.0.0.1"].includes(location.hostname);
+  let publishQueue=Promise.resolve();
+  function publishDeviceDefaults(){
+    if (!nativeDesktop) return;
+    publishQueue=publishQueue.catch(()=>{}).then(async()=>{
+      const result=await fetch("/_canvas/device-defaults",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({initial:readInitialParams(),key:deepseekApiKey})
+      });
+      if(!result.ok) throw new Error();
+    }).catch(()=>toast("未能同步设备设置，请重试保存"));
+  }
+  const keyHint=document.querySelector("#deepseekKeyForm .form-hint");
+  function showDeviceKey(){
+    if(!remoteDevice)return;
+    const active=deviceKeyReady&&!deepseekApiKey;
+    deepseekKey.placeholder=active?"使用电脑端 Key，无需填写":"输入 DeepSeek API Key";
+    deepseekKeySettings.querySelector("summary").textContent=active?"API Key · 使用电脑端": "API Key";
+    keyHint.firstChild.textContent=active?"由电脑代发并计费，密钥不会传到手机。填写后优先使用本机 Key。 ": "本机 Key 仅保存在此浏览器。清空并保存可恢复使用电脑端 Key。 ";
+  }
+  function applyDeviceDefaults(config){
+    if(!remoteDevice)return;
+    deviceInitial=config.deviceInitial;
+    deviceKeyReady=!!config.deviceDeepSeek;
+    showDeviceKey();
+  }
+  if(remoteDevice){
+    document.getElementById("initialScope").textContent="跟随电脑默认值，可在本机覆盖";
+    showDeviceKey();
+    let pending=false;
+    async function refreshDevice(){
+      if(pending||document.hidden)return;
+      pending=true;
+      try {applyDeviceDefaults(await sharedCanvas.config())} catch(_){} finally {pending=false}
+    }
+    document.addEventListener("visibilitychange",refreshDevice);
+    window.addEventListener("focus",refreshDevice);
+    setInterval(refreshDevice,15000);
+  }
+  const harnessLocal = !remoteDevice && ["localhost", "127.0.0.1"].includes(location.hostname);
   const h = {};
   for (const key of ["Open","Panel","Badge","Close","Enabled","Refresh","Runtime","Install","Effort","Import",
                      "Files","Skills","Recall","Memory","Clear","Error","Save"]) h[key] = document.getElementById("h"+key);
-  const harnessKey = project => "local-infinite-canvas-harness-v1:" + project;
+  const harnessKey = project => "local-infinite-canvas-harness-v1:" + relayScope + project;
   let harnessSettings, harnessDraft, harnessReady = false;
   const bundledPromptSkills = [
   {
@@ -8768,26 +8814,34 @@
     return settings;
   }
   function updateHarnessBadge() {
-    h.Open.hidden = !harnessLocal;
+    h.Open.hidden = false;
     if (!harnessSettings) return;
     const {enabled,skills,recall,memory} = harnessSettings;
     const image = deepseekConversation?.draftImages.length || deepseekConversation?.messages.some(m=>m.images?.length);
     h.Open.toggleAttribute("data-active",enabled);
-    h.Badge.textContent = enabled ? [image ? "Flash 图文" : "Harness", skills.filter(s=>s.enabled).length+" 项技能",
+    h.Badge.textContent = enabled ? [image ? "Flash 图文" : harnessReady ? "Harness" : "提示词模式", skills.filter(s=>s.enabled).length+" 项技能",
       recall && memory ? "记忆已启用" : ""].filter(Boolean).join(" · ") + "  ›" : "未开启  ›";
   }
   async function detectHarness() {
+    h.Refresh.hidden=!harnessLocal;
+    h.Effort.disabled=true;
+    if(!harnessLocal){
+      h.Runtime.textContent="共享网页使用提示词模式，发送时会附带已选技能正文及启用的记忆。";
+      return;
+    }
     h.Refresh.disabled = true;
     h.Runtime.textContent = "正在检测本机运行组件…";
     try {
       const response = await fetch("/_canvas/harness/status",{method:"POST",headers:{"X-Canvas-Harness":"1"}});
       const result = await response.json();
       harnessReady = response.ok && result.ready === true;
-      h.Runtime.textContent = harnessReady ? "已检测到 dsh " + result.version + "，沿用 DeepSeek API Key。" : "未找到运行组件。";
+      h.Runtime.textContent = harnessReady ? "已检测到 dsh " + result.version + "，沿用 DeepSeek API Key。" : "未安装 Harness，使用提示词模式，发送时附带已选技能正文及启用的记忆。";
     } catch (_) {
       harnessReady = false;
       h.Runtime.textContent = "未能检测运行组件，请确认已更新桌面客户端。";
     } finally {
+      h.Effort.disabled=!harnessReady;
+      updateHarnessBadge();
       h.Install.hidden = harnessReady;
       h.Refresh.disabled = false;
     }
@@ -8820,7 +8874,7 @@
     h.Panel.hidden=true; h.Open.setAttribute("aria-expanded","false"); harnessDraft=null;
   }
   h.Open.onclick = () => {
-    if (!harnessLocal || !currentProjectId || !harnessSettings) return;
+    if (!currentProjectId || !harnessSettings) return;
     harnessDraft=JSON.parse(JSON.stringify(harnessSettings));
     h.Enabled.checked=harnessDraft.enabled;
     h.Memory.value=harnessDraft.memory;
@@ -8871,7 +8925,7 @@
     } catch (error) { if (harnessDraft===draft) harnessError(error.message); }
   };
   function persistHarness(value) {
-    if (!harnessLocal || !currentProjectId || currentProjectId!==deepseekChats?.projectId) return false;
+    if (!currentProjectId || currentProjectId!==deepseekChats?.projectId) return false;
     try { localStorage.setItem(harnessKey(currentProjectId),JSON.stringify(value)); }
     catch (_) { return false; }
     harnessSettings=value; updateHarnessBadge(); return true;
@@ -8910,6 +8964,7 @@
     try {
       localStorage.setItem(DEEPSEEK_SETTINGS_KEY, JSON.stringify({ apiKey, model }));
       deepseekApiKey = apiKey;
+      showDeviceKey();publishDeviceDefaults();
       deepseekPreferredModel = model;
       return true;
     } catch (_) { showDeepSeekStatus("本机存储不可用，保存设置失败。", true); return false; }
@@ -8980,7 +9035,7 @@
     }
     deepseekProjectChats.delete(projectId);
     if (deepseekChats === chats) { deepseekChats = null; deepseekConversation = null; }
-    try { if (harnessLocal) localStorage.removeItem(harnessKey(projectId)); localStorage.removeItem(deepseekChatKey(projectId)); } catch (_) { /* local storage may be unavailable */ }
+    try { localStorage.removeItem(harnessKey(projectId)); localStorage.removeItem(deepseekChatKey(projectId)); } catch (_) { /* local storage may be unavailable */ }
   }
 
   function renderDeepSeekImages(container, images, onRemove) {
@@ -9308,18 +9363,19 @@
         deepseekChats = getDeepSeekProjectChats(currentProjectId);
         activateDeepSeekThread(deepseekChats.threads.find(thread => thread.id === deepseekChats.activeId));
         deepseekKey.value = deepseekApiKey;
-        deepseekKeySettings.open = !deepseekApiKey;
+        deepseekKeySettings.open = !deepseekApiKey && !deviceKeyReady;
       }
     }
     closeHarness();
-    harnessSettings = open && harnessLocal ? readHarness(currentProjectId) : null;
+    harnessSettings = open ? readHarness(currentProjectId) : null;
+    if (harnessSettings?.enabled && harnessLocal) void detectHarness();
     updateHarnessBadge();
     deepseekPanel.hidden = !open;
     deepseekButton.setAttribute("aria-expanded", String(open));
     deepseekButton.classList.toggle("active", open);
     if (open) {
       deepseekLog.scrollTop = deepseekLog.scrollHeight;
-      (deepseekApiKey ? deepseekInput : deepseekKey).focus({ preventScroll: true });
+      ((deepseekApiKey || deviceKeyReady) ? deepseekInput : deepseekKey).focus({ preventScroll: true });
     } else {
       setDeepSeekRenameOpen(false);
       closeDeepSeekMentions();
@@ -9484,18 +9540,21 @@
     const content = deepseekInput.value.trim(), conversation = deepseekConversation, chats = deepseekChats, apiKey = deepseekApiKey;
     if (!conversation || deepseekSend.disabled || (!content && !conversation.draftImages.length)) return;
     if (rememberLocally(content)) return;
-    if (!apiKey) {
+    if(harnessSettings?.enabled && h.Refresh.disabled){
+      showDeepSeekStatus("正在检测 Harness，请稍后再发送");return;
+    }
+    if (!apiKey && !deviceKeyReady) {
       showDeepSeekStatus("请先保存 DeepSeek API Key。", true);
       deepseekKeySettings.open = true;
       deepseekKey.focus();
       return;
     }
     const images = conversation.draftImages, model = deepseekModel.value;
-    const options = harnessLocal && harnessSettings?.enabled ? {
+    const options = harnessSettings?.enabled ? {
       skills:harnessSettings.skills.filter(s=>s.enabled).map(({name,description,body})=>({name,description,body})),
       memory:harnessSettings.recall ? harnessSettings.memory : "", effort:harnessSettings.effort
     } : null;
-    const useHarness = !!options && !images.length && !conversation.messages.some(m=>m.images?.length);
+    const useHarness = !!options && harnessReady && !images.length && !conversation.messages.some(m=>m.images?.length);
     const user = { role: "user", content };
     if (images.length) user.images = images.map(({ id, name }) => ({ id, name }));
     const request = new AbortController();
@@ -9511,7 +9570,7 @@
       request.signal.throwIfAborted();
       const response = await fetch(useHarness ? "/_canvas/harness/chat" : relayScope + "/deepseek/chat", {
         method: "POST", signal: request.signal,
-        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json",
+        headers: { ...(apiKey ? {Authorization:"Bearer "+apiKey} : {"X-Canvas-Device-Key":"1"}), "Content-Type":"application/json",
           ...(useHarness ? {"X-Canvas-Harness":"1"} : {}) },
         body,
       });
@@ -13069,6 +13128,7 @@
     sharedPhoneSize.addEventListener("change", applyView);
     initCanvasTouches();
     sharedCanvas.config().then(function (config) {
+      applyDeviceDefaults(config);
       managedComfy = !!(config.comfyManaged || config.guest);
       if (managedComfy || !hasSavedComfyBase()) state.settings.comfy.baseUrl = localComfyUrl(config.comfyBase);
       void detectComfyProxy();
@@ -13356,6 +13416,7 @@
   initNativeWorkspaceSwitch();
   initNativeSharingSettings();
   if (nativeDesktop) {
+    publishDeviceDefaults();
     checkCanvasUpdates.hidden = false;
     void refreshCanvasUpdates();
     void syncSharedDeviceComfy();

@@ -24,7 +24,7 @@ from pathlib import Path
 MOBILE = Path(__file__).resolve().parent
 ROOT = MOBILE.parent
 sys.path.insert(0, str(ROOT))
-from server import ApiNoRedirect, CanvasHandler, local_comfy
+from server import ApiProxyError, ApiNoRedirect, CanvasHandler, local_comfy
 
 WORKSPACE_LIMIT = 32 * 1024 * 1024
 MEDIA_LIMIT = 512 * 1024 * 1024
@@ -220,6 +220,7 @@ class MobileServer(ThreadingHTTPServer):
     def __init__(self, port, data_root, comfy_base):
         self.workspace = Workspace(data_root)
         self.comfy_base = local_comfy(comfy_base)
+        self.device_defaults = lambda: (None, "")
         self.shared_comfy_base = self.comfy_base
         super().__init__(("127.0.0.1", port), MobileHandler)
 
@@ -313,6 +314,23 @@ class MobileHandler(CanvasHandler):
                 return False
         return True
 
+    def device_preferences(self):
+        if not getattr(self, "relay_prefix", ""):
+            return {}
+        initial, key = self.server.device_defaults()
+        return {"deviceInitial": initial, "deviceDeepSeek": bool(key)}
+
+    def api_authorization(self, provider):
+        if (provider == "DeepSeek" and self.path == "/deepseek/chat" and getattr(self, "relay_prefix", "")
+                and self.headers.get_all("Origin", []) == ["https://" + self.relay_host]
+                and self.headers.get_all("X-Canvas-Device-Key", []) == ["1"]
+                and not self.headers.get_all("Authorization")):
+            key = self.server.device_defaults()[1]
+            if not key:
+                raise ApiProxyError(401, "电脑端的 DeepSeek Key 已清除，请重新设置。")
+            return "Bearer " + key
+        return super().api_authorization(provider)
+
     def api_same_origin(self):
         # parse_request already checked the loopback or authenticated hub origin.
         return True
@@ -328,6 +346,8 @@ class MobileHandler(CanvasHandler):
         )
         scope = getattr(self, "relay_prefix", "")
         if scope:
+            preferences = json_bytes(self.device_preferences()).decode("utf-8").replace("<", "\\u003c")
+            resources += '<script type="application/json" id="deviceDefaults">' + preferences + '</script>'
             resources = resources.replace('="/_shared/', '="' + scope + '/_shared/')
             # The static manifest has an unscoped start URL.
             resources = resources.split("\n", 1)[1]
@@ -349,7 +369,7 @@ class MobileHandler(CanvasHandler):
         elif path == "/_shared/status":
             self.reply(200, json_bytes({"application": "infinite-canvas-mobile-v1",
                                         "comfyBase": self.server.shared_comfy_base if self.managed_comfy else self.server.comfy_base,
-                                        "comfyManaged": self.managed_comfy}))
+                                        "comfyManaged": self.managed_comfy, **self.device_preferences()}))
         elif asset := ASSET_ROUTE.fullmatch(path):
             self.get_asset(asset[1])
         elif COMFY_READ.fullmatch(path):

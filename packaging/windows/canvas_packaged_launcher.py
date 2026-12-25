@@ -28,7 +28,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 APP_DIR = Path(__file__).resolve().parent
 DESKTOP = APP_DIR / "InfiniteCanvas.exe"
 sys.path.insert(0, str(APP_DIR))
-from server import ApiNoRedirect, ApiProxyError, CanvasHandler
+from server import API_BEARER, ApiNoRedirect, ApiProxyError, CanvasHandler
 from mobile.desktop_sharing import DesktopSharing, SharingError
 
 LOOPBACK = "127.0.0.1"
@@ -210,7 +210,7 @@ class InstalledHandler(CanvasHandler):
         path = self.path.split("?", 1)[0]
         proxy = path.startswith(("/comfy/", "/ark/", "/deepseek/", "/_canvas/harness/", "/tela/", "/tela-control/")) or SHARED_ROUTE.fullmatch(path)
         private = proxy or path in (STATUS_PATH, STOP_PATH, UPDATE_PATH, UPDATE_INSTALL_PATH, UPDATE_PROGRESS_PATH,
-                                    SHARE_SETTINGS_PATH, "/_canvas/pool")
+                                    SHARE_SETTINGS_PATH, "/_canvas/pool", "/_canvas/device-defaults")
         if host not in hosts or (origin and origin not in {"http://" + item for item in hosts}):
             self.local_reply(403)
             return False
@@ -282,6 +282,21 @@ class InstalledHandler(CanvasHandler):
         self.local_reply(200, {"application": MARKER, "installation": INSTALLATION})
 
     def do_POST(self):
+        if self.path == "/_canvas/device-defaults":
+            if (not self.api_same_origin() or self.headers.get("Sec-Fetch-Site") != "same-origin"
+                    or self.headers.get("Origin") != "http://" + self.headers.get("Host", "")):
+                return self.local_reply(403, {"error": "仅限桌面端"})
+            try:
+                data = json.loads(self.api_read_body("设备参数", 512 * 1024))
+                params, key = data["initial"], data["key"]
+                if (not isinstance(params, dict) or set(params) != {"image", "video", "params"}
+                        or not isinstance(params["params"], dict) or not isinstance(key, str)
+                        or len(key) > 2041 or (key and not API_BEARER.fullmatch("Bearer " + key))):
+                    raise ValueError()
+                self.server.sharing.device_defaults = (params, key)
+            except (ApiProxyError, KeyError, ValueError, TypeError):
+                return self.local_reply(400, {"error": "设备参数格式错误"})
+            return self.local_reply(200, {"ok": True})
         if self.path == "/_canvas/pool":
             pool = self.server.sharing.relay.pool
             if self.headers.get("Origin") or not hmac.compare_digest(pool.key.encode(), self.headers.get("X-Canvas-Pool", "").encode()):

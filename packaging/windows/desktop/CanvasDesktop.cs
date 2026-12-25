@@ -393,7 +393,9 @@ internal sealed class CanvasWindow : Form
             Regex.IsMatch(target.AbsolutePath, @"\A/[\w.-]+/[\w.-]+/releases/download/v?[0-9]+\.[0-9]+\.[0-9]+/[^/]+-Setup-Windows-x64\.exe\z");
         bool hubLink = target.Host == "124.221.78.91" && target.Port == 8443 && target.AbsolutePath == "/" &&
             target.Query.Length == 0 && target.Fragment.Length == 0;
-        if (!arkLink && !updateLink && !hubLink) return;
+        bool deepSeekLink = target.Port == 443 && target.Host == "platform.deepseek.com" &&
+            target.AbsolutePath == "/api_keys" && target.Query.Length == 0 && target.Fragment.Length == 0;
+        if (!arkLink && !updateLink && !hubLink && !deepSeekLink) return;
 
         PostToWindow(delegate
         {

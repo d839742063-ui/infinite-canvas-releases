@@ -29,9 +29,17 @@ const origin = "https://canvas.test";
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       const file = url.pathname.split("/").pop();
+      if (file === "chat") {
+        assert.match(route.request().postDataJSON().messages.at(-1).content,/seedance-clip-writer/);
+        assert.match(route.request().postDataJSON().messages.at(-1).content,/ksrmj/);
+        assert.equal(route.request().headers()["x-canvas-device-key"],"1");
+        assert.equal(route.request().headers().authorization,undefined);
+        return route.fulfill({contentType:"text/event-stream",body:'data: {"choices":[{"delta":{"content":"device-ok"}}]}\n\ndata: [DONE]\n\n'});
+      }
       if (file === "workspace") return route.fulfill({ json: { revision: 1, workspace } });
       if (file === "status") return route.fulfill({ json: {
         application: "infinite-canvas-mobile-v1", comfyManaged: true,
+        deviceInitial:{image:"moss-t2i",video:"minimax-h3-wenwu",params:{"moss-t2i":{steps:17}}},deviceDeepSeek:true,
         comfyBase: "http://127.0.0.1:8188"
       } });
       if (["client.js", "mobile.css"].includes(file)) {
@@ -56,9 +64,22 @@ const origin = "https://canvas.test";
     await page.locator("#app").waitFor();
     await page.locator('[data-dock-popup="dockNodeTools"]').tap();
     assert.equal(await page.locator('[data-dock-popup="dockNodeTools"]').getAttribute("aria-expanded"), "true");
-    assert.equal(await page.isHidden("#hOpen"), true);
+
     assert.equal(await page.evaluate(() => typeof AbortSignal.timeout), "function");
     assert.equal(await page.evaluate(() => typeof AbortSignal.any), "function");
+    await page.evaluate(()=>document.querySelector("#btnInitialParams").click());
+    assert.equal(await page.inputValue("#initial_steps"),"17");
+    await page.click("#initialCancel");
+    await page.evaluate(()=>document.querySelector("#btnDeepSeek").click());
+    assert.match(await page.textContent("#deepseekKeySettings summary"),/使用电脑端/);
+    assert.equal(await page.inputValue("#deepseekKey"),"");
+    await page.click("#hOpen");
+    assert.equal(await page.locator("#hSkills :checked").count(),2);
+    await page.check("#hEnabled");
+    await page.click("#hSave");
+    await page.fill("#deepseekInput","hello");
+    await page.click("#deepseekSend");
+    await page.getByText("device-ok",{exact:true}).waitFor({timeout:4000});
     assert.deepEqual(errors, []);
     console.log("PASS tablet startup without modern AbortSignal helpers");
     await context.close();
