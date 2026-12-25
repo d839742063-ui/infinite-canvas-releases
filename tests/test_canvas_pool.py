@@ -105,6 +105,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(rows),n)
         return rows
 
+    def test_prompt_limit(self):
+        from mobile.canvas_mcp import TOOLS
+        for name, model in [('generate_image','moss'), ('generate_video','h3')]:
+            schema=next(t for t in TOOLS if t['name']==name)['inputSchema']
+            self.assertEqual(schema['properties']['prompt']['maxLength'],50000)
+            prompt='镜头🎬。'*12500
+            self.assertEqual(pool.validate(dict(model=model,prompt=prompt))['prompt'],prompt)
+            with self.assertRaisesRegex(ValueError,'50001.*50000'):
+                pool.validate(dict(model=model,prompt=prompt+'尾'))
+
     def test_pool(self):
         self.a.settings(self.config)
         self.assertEqual(self.a.tool('list_devices',{})['devices'][0]['status'],'idle')

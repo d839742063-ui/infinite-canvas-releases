@@ -107,7 +107,7 @@ class MultiTest(unittest.IsolatedAsyncioTestCase):
                 await a.sleep(1)
             html=(await fetch(A,cookie=cookie))[1]
             self.assertTrue((A+"_shared/client.js").encode() in html,str(html[:125]))
-            self.assertTrue(b'2.4.12' in html)
+            self.assertTrue(b'2.4.13' in html)
             async def workspace(path):
                 resp=await fetch(path+"_shared/workspace",cookie=cookie)
                 self.assertEqual(resp[0],200)

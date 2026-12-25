@@ -5,13 +5,13 @@ import os
 import sys
 from pathlib import Path
 
-VERSION='2.4.12'
+VERSION='2.4.13'
 BASE=Path(os.environ.get('LOCALAPPDATA',Path.home()))/'InfiniteCanvasMobilePreview'/'Pool'
 string={'type':'string'}
 job={'job_id':dict(string,description='提交时返回的任务号')}
 common={
     'params':dict(type='object',description='仅本次覆盖。先调用 workflow_parameters 查询指定设备和模型的参数名、可选值和范围，未指定项继承执行端设置。'),
-    'prompt':dict(string,minLength=1,maxLength=4000),
+    'prompt':dict(string,minLength=1,maxLength=50000),
     'ratio':dict(string,enum=['1:1','2:3','3:2','3:4','4:3','9:16','16:9','21:9']),
     'mp':dict(type='number',minimum=.5,maximum=2),
     'seed':dict(type='integer',minimum=0,maximum=2**53-1),
@@ -54,7 +54,7 @@ def call(name,args):
         auth=json.loads((BASE/'connection.json').read_text('utf-8'))
     except FileNotFoundError:
         if name=='list_devices':
-            return dict(enabled=False,devices=[],notice='MCP 已连接，尚未启动画布 2.4.12 或更高版本。请打开桌面画布并登录国内共享。')
+            return dict(enabled=False,devices=[],notice='MCP 已连接，尚未启动画布 2.4.13 或更高版本。请打开桌面画布并登录国内共享。')
         raise
     client=http.client.HTTPConnection('127.0.0.1',int(auth['port']),timeout=40)
     try:

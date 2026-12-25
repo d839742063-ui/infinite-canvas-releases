@@ -1,5 +1,7 @@
 # MiaoBot 算力池使用说明
 
+图片和视频生成的 prompt 上限为 50000 个字符。调度端与算力提供端都需升级至 2.4.13 或以上，并重新连接 canvas-pool。实际可编码长度取决于模型。
+
 ## 同账号自动接单
 
 1. 调度电脑安装新版画布并接入 MiaoBot 的 `canvas-pool` MCP。
@@ -10,7 +12,7 @@
 
 ## 查询和调整工作流参数
 
-两端均升级到 2.4.12 或以上，并在 MiaoBot 重新连接 canvas-pool。先用 `list_devices` 取得确切的设备别名，查看 workflows 和 device_defaults。旧版提供端不能执行新版文武双全。device_defaults 为 false 时暂时没有读取到桌面设置，请先在提供端打开画布。
+两端均升级到 2.4.13 或以上，并在 MiaoBot 重新连接 canvas-pool。先用 `list_devices` 取得确切的设备别名，查看 workflows 和 device_defaults。旧版提供端不能执行新版文武双全。device_defaults 为 false 时暂时没有读取到桌面设置，请先在提供端打开画布。
 
 向 `workflow_parameters` 传入 `{"device":"设备别名","model":"h3"}`。返回值包含参数名、当前值 current、默认值 default、数值范围或选项。clipName 的选项从该电脑的 ComfyUI 读取。按返回的参数名填写 params，例如下面的 generate_video 请求。
 

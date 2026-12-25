@@ -74,8 +74,10 @@ def validate(spec):
             raise ValueError('重复参数 '+short+' 与 params.'+k)
     video = m=='h3'
     prompt = spec.get('prompt', '移除图像中的绿色区域' if m=='remove' else '')
-    if not isinstance(prompt,str) or len(prompt.strip())>4000 or (m not in EDIT and not prompt.strip() or m=='inpaint' and not prompt.strip()):
-        raise ValueError('提示词需 1–4000 字')
+    if isinstance(prompt,str) and len(prompt)>50000:
+        raise ValueError(f'提示词共 {len(prompt)} 字符，最多允许 50000 字符')
+    if not isinstance(prompt,str) or (m not in EDIT and not prompt.strip() or m=='inpaint' and not prompt.strip()):
+        raise ValueError('提示词需 1–50000 字符')
     ratio = spec.get('ratio','16:9' if video else '1:1')
     mp = spec.get('mp',1)
     seed = spec.get('seed',secrets.randbelow(2**48))

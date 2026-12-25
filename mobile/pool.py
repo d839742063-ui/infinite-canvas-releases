@@ -496,7 +496,7 @@ class Pool:
                 raise ValueError('请检查设备名称和工作流权限')
             if re.fullmatch(PEER,target):
                 if not self.can_route(target) or not self.probe(target).get('canvas'):
-                    raise ValueError('此设备未提供参数查询，请更新远端画布至 2.4.12')
+                    raise ValueError('此设备未提供参数查询，请更新远端画布至 2.4.13')
                 return remote(self.relay.state,target,dict(op='parameters',model=model))
             return Comfy(target).parameters(model,self.defaults())
         if name=='list_devices':
@@ -689,7 +689,7 @@ class Pool:
             return
 
         if incompatible==len(choices):
-            raise ValueError('所选设备未开放此工作流或为旧版，请更新提供端画布至 2.4.12 并检查授权')
+            raise ValueError('所选设备未开放此工作流或为旧版，请更新提供端画布至 2.4.13 并检查授权')
 
     def fetch(self,j):
         self.results.mkdir(parents=True,exist_ok=True)
