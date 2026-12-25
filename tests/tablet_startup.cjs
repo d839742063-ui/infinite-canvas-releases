@@ -56,6 +56,7 @@ const origin = "https://canvas.test";
     await page.locator("#app").waitFor();
     await page.locator('[data-dock-popup="dockNodeTools"]').tap();
     assert.equal(await page.locator('[data-dock-popup="dockNodeTools"]').getAttribute("aria-expanded"), "true");
+    assert.equal(await page.isHidden("#hOpen"), true);
     assert.equal(await page.evaluate(() => typeof AbortSignal.timeout), "function");
     assert.equal(await page.evaluate(() => typeof AbortSignal.any), "function");
     assert.deepEqual(errors, []);

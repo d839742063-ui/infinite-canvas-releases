@@ -208,7 +208,7 @@ class InstalledHandler(CanvasHandler):
         host = self.headers.get("Host", "").lower()
         origin = self.headers.get("Origin")
         path = self.path.split("?", 1)[0]
-        proxy = path.startswith(("/comfy/", "/ark/", "/deepseek/", "/tela/", "/tela-control/")) or SHARED_ROUTE.fullmatch(path)
+        proxy = path.startswith(("/comfy/", "/ark/", "/deepseek/", "/_canvas/harness/", "/tela/", "/tela-control/")) or SHARED_ROUTE.fullmatch(path)
         private = proxy or path in (STATUS_PATH, STOP_PATH, UPDATE_PATH, UPDATE_INSTALL_PATH, UPDATE_PROGRESS_PATH,
                                     SHARE_SETTINGS_PATH, "/_canvas/pool")
         if host not in hosts or (origin and origin not in {"http://" + item for item in hosts}):
@@ -217,7 +217,7 @@ class InstalledHandler(CanvasHandler):
         if private and self.headers.get("Sec-Fetch-Site") not in (None, "none", "same-origin"):
             self.local_reply(403)
             return False
-        if not private and path not in ("/", "/index.html", "/favicon.ico", "/canvas.ico"):
+        if not private and path not in ("/", "/index.html", "/favicon.ico", "/canvas.ico", "/roughcut.mjs", "/vendor/mediabunny.min.mjs"):
             self.local_reply(404)
             return False
         return True
@@ -675,6 +675,9 @@ def main():
             status, payload = request(port, "POST", "/deepseek/chat")
             if status != 401 or not json.loads(payload).get("error"):
                 raise RuntimeError("画布服务未提供 DeepSeek 对话接口。")
+            status, payload = request(port, "POST", "/_canvas/harness/status")
+            if status != 403 or not json.loads(payload).get("error"):
+                raise RuntimeError("Harness 接口应拒绝非画布来源。")
             status, _ = request(port, "GET", UPDATE_PATH, {"Sec-Fetch-Site": "cross-site"})
             if status != 403:
                 raise RuntimeError("画布更新接口必须限制为本机访问。")

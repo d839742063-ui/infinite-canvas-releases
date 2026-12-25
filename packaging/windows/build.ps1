@@ -2,7 +2,8 @@
     [Parameter(Mandatory)][string] $Compiler,
     [Parameter(Mandatory)][string] $PythonZip,
     [Parameter(Mandatory)][string] $WebViewSdk,
-    [Parameter(Mandatory)][string] $WebViewBootstrapper
+    [Parameter(Mandatory)][string] $WebViewBootstrapper,
+    [string] $HarnessTools
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,8 +39,12 @@ try {
     foreach ($file in @('canvas_packaged_launcher.py', 'canvas.ico', '安装与使用.txt')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $releasePayload
     }
-    foreach ($file in @('server.py', 'canvas_transfer.py')) {
+    foreach ($file in @('server.py', 'canvas_transfer.py', 'canvas_harness.py','roughcut.mjs')) {
         Copy-Item -LiteralPath (Join-Path $releaseRepo $file) -Destination $releasePayload
+    }
+    $vendor = New-Item -ItemType Directory -Path (Join-Path $releasePayload 'vendor')
+    foreach ($lib in @('mediabunny.min.mjs','mediabunny-LICENSE.txt')) {
+        Copy-Item -LiteralPath (Join-Path $releaseRepo "vendor/$lib") -Destination $vendor.FullName
     }
     $mobilePayload = Join-Path $releasePayload 'mobile'
     New-Item -ItemType Directory -Path $mobilePayload | Out-Null
@@ -111,6 +116,9 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $releasePayload 'index.html'), $page, [System.Text.UTF8Encoding]::new($false))
 
     $releasePythonExe = Join-Path $releaseRuntime 'python.exe'
+    if (!$HarnessTools) { $HarnessTools = Join-Path (Split-Path -Parent $releasePython) 'harness' }
+    & $releasePythonExe -B (Join-Path $PSScriptRoot 'package_harness.py') $HarnessTools (Join-Path $releasePayload 'harness')
+    if ($LASTEXITCODE -ne 0) { throw 'Bundling the private Harness runtime failed.' }
     # 自测会向 stderr 打印 HTTP 访问日志; PS5.1 在 ErrorActionPreference=Stop 下会把
     # native 命令的 stderr 转成终止错误。仅在自测这一条命令期间临时放宽 EAP,
     # 之后立即恢复, 并只用退出码判定结果。
@@ -138,6 +146,9 @@ try {
     & $releaseCompiler '/V3' ("/DCANVAS_VERSION=" + $releaseVersion) (Join-Path $releaseStage 'CanvasSetup.nsi')
     if ($LASTEXITCODE -ne 0) { throw 'NSIS compilation failed.' }
     $builtFile = Join-Path $releaseBuilt $releaseFile
+    if ((Get-Item -LiteralPath $builtFile).Length -gt 128MB) {
+        throw 'Installer exceeds the existing client download limit of 128 MiB.'
+    }
     $signatureBytes = [System.IO.File]::ReadAllBytes($builtFile)
     if ($signatureBytes.Length -lt 2 -or $signatureBytes[0] -ne 77 -or $signatureBytes[1] -ne 90) {
         throw 'The compiled installer is not a Windows executable.'

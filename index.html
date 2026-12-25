@@ -706,6 +706,84 @@
 
   .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.65); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 90; }
   .modal-mask.show { display: flex; }
+  #initialParams { width:min(850px,96vw); height:min(630px,92vh); max-height:94dvh; margin:auto; padding:0; color:#eee; background:#1b1b1b; border-color:#444; overflow:hidden; }
+  #initialParams[open] { display:flex; flex-direction:column; }
+  #initialParams::backdrop { background:#0009; backdrop-filter:blur(4px); }
+  #initialParams .modal-head, #initialParams .modal-foot { flex:none; border-color:#353535; }
+  #initialParams .modal-foot { align-items:center; }
+  #initialReset { margin-right:auto; }
+  #initialScope { font-size:12px; color:#aaa; margin-right:10px; }
+  .initial-layout { flex:1; min-height:0; display:grid; grid-template-columns:210px minmax(0,1fr); }
+  #initialModels { background:#161616; border-right:1px solid #353535; padding:8px 10px; overflow:auto; scrollbar-width:thin; }
+  #initialModels h4 { font-size:11px; color:#a0a0a0; margin:12px 9px 6px; font-weight:500; }
+  #initialModels button { background:transparent; color:#ccc; font:inherit; font-size:13px; border:0; display:flex; align-items:center; gap:4px; cursor:pointer; width:100%; text-align:left; border-radius:8px; padding:9px; }
+  #initialModels button:hover { background:#262626; }
+  #initialModels button[aria-pressed=true] { background:#383838; color:#fff; }
+  #initialModels small { border:1px solid #555; color:#ddd; font-size:10px; margin-left:auto; padding:1px 5px; border-radius:6px; flex:none; }
+  .initial-main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .initial-current { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid #333; font-size:14px; }
+  #initialDefault { font-size:12px; height:29px; flex:none; }
+  #initialDefault:disabled { opacity:1; background:#303030; border-color:#454545; color:#ccc; cursor:default; }
+  .initial-scroll { overflow:auto; overscroll-behavior:contain; padding:18px 20px; scrollbar-width:thin; }
+  #initialFields { gap:16px; }
+  #initialFields .form-item { min-width:0; }
+  #initialFields label { color:#c7c7c7; }
+  #initialFields :is(input,select) { background:#121212; border-color:#414141; color:#eee; font-size:13px; }
+  #initialFields :is(input,select):focus { border-color:#aaa; }
+  #initialOptions { margin:15px 0 0; color:#aaa; }
+  @media(max-width:1380px) {
+    .topbar { gap:9px; padding-inline:12px; }
+    .topbar .search-wrap { min-width:80px; }
+    .topbar .brand { min-width:122px; }
+    .topbar .top-actions .btn { font-size:12px; padding:0 8px; }
+  }
+  @media(max-width:1120px) {
+    .topbar:not(.shared-menu-open) .top-actions { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
+    .topbar .top-actions > * { flex:none; }
+  }
+  @media(max-width:680px) {
+    .initial-layout { grid-template-columns:100%; grid-template-rows:auto minmax(0,1fr); }
+    #initialModels { display:flex; align-items:center; border-right:0; gap:5px; }
+    #initialModels button, #initialModels h4 { width:auto; flex:none; margin:0; }
+    .initial-current,.initial-scroll { padding:12px; }
+    #initialScope { display:none; }
+    #initialParams .modal-foot { padding:10px; gap:5px; }
+    #initialParams .modal-foot button { padding:0 8px; font-size:12px; }
+  }
+  #cutDialog {margin:auto; padding:0; width:min(900px,96vw); max-height:95vh; background:#191919; color:#eee; border:1px solid #414141; font-size:13px; font-variant-numeric:tabular-nums}
+  #cutDialog::backdrop {background:#000b;backdrop-filter:blur(4px)}
+  #cutDialog fieldset {border:none;padding:0 16px 12px;min-width:0;margin:0}
+  #cutDialog .modal-head,#cutDialog .modal-foot {padding:12px 16px;gap:12px;align-items:center}
+  #cutTotal,#cutStatus {color:#bbb; margin-right:auto}
+  #cutPlayer {width:100%;height:min(44vh,460px);object-fit:contain;background:#090909;border-radius:10px;display:block}
+  .cutRow,#cutStrip {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  #cutStrip {overflow:auto;flex-wrap:nowrap; padding:10px 0; border-block:1px solid #383838}
+  #cutDialog fieldset :is(button,select,input[type=number]) {padding:7px 10px;background:#262626;color:#eee;border:1px solid #404040;border-radius:8px;cursor:pointer;font:inherit}
+  #cutDialog fieldset button:hover {background:#393939}
+  #cutDialog fieldset :disabled {opacity:.48}
+  #cutDialog input[type=number] {width:91px}
+  #cutSeek {flex:1;cursor:pointer;height:32px;min-width:80px}
+  #cutDialog input {accent-color:#eee}
+  #cutAdd {max-width:40%;margin-right:auto}
+  #cutStrip {display:block;position:relative;overflow-x:auto;overflow-y:hidden;padding:0 0 7px;scrollbar-width:thin;user-select:none}
+  #cutTrack {position:relative;display:flex;width:max-content;padding:0 10px;align-items:stretch}
+  #cutTrack .cutPart {position:relative;flex:none;min-width:0;padding-top:27px}
+  #cutTrack .cutTicks {position:absolute;inset:0 0 auto;height:26px;color:#a9a9a9;font:10px/18px monospace;cursor:ew-resize;overflow:hidden;touch-action:none}
+  .cutTicks span {position:absolute;white-space:nowrap;padding-left:4px;border-left:1px solid #777}
+  #cutDialog #cutTrack button {display:block;width:100%;overflow:hidden;position:relative;padding:0;height:86px;border-radius:7px;border:1px solid #646464;background:#292929;text-align:left;cursor:grab}
+  #cutDialog #cutTrack button[aria-pressed=true] {border-color:#fff;box-shadow:inset 0 0 0 1px #fff}
+  #cutTrack canvas {display:block;width:100%;height:59px;background:#242424;pointer-events:none}
+  #cutTrack .cutCaption {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 16px;font-size:11px;line-height:23px;color:white}
+  #cutTrack .cutGrip {position:absolute;top:27px;bottom:0;width:18px;z-index:2;display:grid;place-items:center;cursor:ew-resize;touch-action:none;background:#1119;border-radius:6px}
+  #cutTrack .cutGrip::before {content:"";width:3px;height:25px;border-radius:3px;background:#eee}
+  #cutTrack .left {left:0} #cutTrack .right {right:0}
+  #cutTrack .cutGrip:hover,#cutTrack .cutGrip.active {background:#eee}
+  #cutTrack .cutGrip:hover::before,#cutTrack .cutGrip.active::before {background:#222}
+  #cutHead {position:absolute;top:4px;bottom:0;width:2px;background:#ffb565;pointer-events:none;z-index:3}
+  #cutHead::before {content:"";position:absolute;left:-5px;border:6px solid transparent;border-top:9px solid #ffb565}
+  #cutZoom {width:100px;vertical-align:middle}
+  #cutDialog .cutZoomRow {font-size:12px;color:#bbb;justify-content:space-between}
+  #cutPlayer {height:min(38vh,400px)}
   #cropSourceDialog { margin: auto; padding: 0; color: var(--ink); }
   #cropSourceDialog::backdrop { background: rgba(0,0,0,.62); backdrop-filter: blur(3px); }
   .modal { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; background: #15151c; border: 1px solid #393945; border-radius: 16px; box-shadow: var(--shadow); }
@@ -735,8 +813,38 @@
   .generation-history-status.done { color: #66dda7; }
   .generation-history-status.error { color: #f29599; }
   .generation-history-row .mini-btn { flex: 0 0 auto; }
+  #hOpen[hidden] { display:none; }
+  #hOpen {
+    display:flex; width:100%; align-items:center; justify-content:space-between;
+    color:#eee; background:#242424; border:1px solid #404040; padding:8px 10px; border-radius:9px;
+    font:inherit; font-size:12px; cursor:pointer;
+  }
+  #hOpen small { color:#bbb; font-size:11px; }
+  #hOpen[data-active] small { color:#a7d7b5; }
+  #hPanel:not([hidden]) {
+    display:flex; flex-direction:column; position:absolute; z-index:30; inset:8px;
+    background:#1c1c1c; border:1px solid #414141; border-radius:16px; box-shadow:0 9px 26px #0009;
+    padding:14px; gap:12px; color:#eee; font-size:13px;
+  }
+  #hPanel .hRow { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+  #hPanel small, #hPanel p { margin:0; color:#aaa; font-size:11px; line-height:1.6; }
+  #hPanel #hError { color:#ffb4ab; }
+  #hPanel label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+  #hPanel input[type=checkbox] { width:15px; height:15px; margin:0; accent-color:#eee; flex:none; }
+  #hPanel button { cursor:pointer; flex:none; border:1px solid #444; border-radius:8px; background:#292929; color:#eee; padding:6px 10px; font-size:12px; }
+  #hPanel button:hover { background:#3a3a3a; }
+  #hPanel #hSave { background:#eee; color:#171717; padding:7px 18px; }
+  #hPanel .hScroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding-right:4px; scrollbar-width:thin; }
+  #hPanel .hGroup { border-top:1px solid #393939; display:grid; gap:9px; padding:13px 0; }
+  #hPanel .hCard { background:#262626; border-radius:10px; padding:10px; overflow-wrap:anywhere; }
+  #hPanel .hCard p { padding-left:21px; margin-top:4px; }
+  #hPanel .hCard summary { margin-left:21px; font-size:11px; }
+  #hPanel .hCard button { font-size:11px; padding:3px 6px; }
+  #hPanel textarea { width:100%; min-height:120px; font:inherit; line-height:1.55; resize:vertical; }
+  #hPanel code { display:block; font-size:11px; overflow-wrap:anywhere; user-select:text; }
+  #hPanel select { font-size:12px; }
   .deepseek-panel {
-    flex: 0 0 min(382px, 42vw); min-width: 0; display: flex; flex-direction: column;
+    position:relative; flex: 0 0 min(382px, 42vw); min-width: 0; display: flex; flex-direction: column;
     background: var(--panel-solid); border-right: 1px solid var(--line); overflow: hidden;
   }
   .deepseek-panel[hidden], .deepseek-panel [hidden] { display: none; }
@@ -1238,7 +1346,7 @@
   </div>
   <div class="cover-release">
     <button id="checkCanvasUpdates" class="btn" type="button" hidden>检查更新</button>
-    <p id="coverVersion" class="cover-version">版本 2.4.2</p>
+    <p id="coverVersion" class="cover-version">版本 2.4.7</p>
   </div>
 </section>
 
@@ -1283,6 +1391,7 @@
     <button id="sharedMore" class="btn ghost" type="button" aria-expanded="false" hidden>更多</button>
     <div class="top-actions">
       <button id="saveChip" class="save-chip" title="点击立即保存（平时也会自动保存）">已保存</button>
+      <button id="btnInitialParams" class="btn" type="button">初始参数设置</button>
       <button id="btnComfy" class="btn accent">ComfyUI 设置</button>
       <button class="btn ghost" type="button" data-native-share-settings hidden>共享设置</button>
       <button id="btnArkSettings" class="btn">火山方舟</button>
@@ -1312,7 +1421,7 @@
     </aside>
 
     <aside id="deepseekPanel" class="deepseek-panel" aria-labelledby="deepseekTitle" hidden>
-      <div class="modal-head"><h3 id="deepseekTitle">DeepSeek 对话</h3><button id="deepseekNewChat" class="mini-btn" type="button">新对话</button><button id="deepseekClose" class="inspector-close" type="button" aria-label="收起对话">×</button></div>
+      <div class="modal-head"><h3 id="deepseekTitle">AI 对话</h3><button id="deepseekNewChat" class="mini-btn" type="button">新对话</button><button id="deepseekClose" class="inspector-close" type="button" aria-label="收起对话">×</button></div>
       <div class="deepseek-options">
         <div class="deepseek-field">
           <label for="deepseekThread">对话</label>
@@ -1323,6 +1432,31 @@
           <button class="mini-btn" type="submit">保存</button><button id="deepseekRenameCancel" class="mini-btn" type="button">取消</button>
         </form>
         <div class="deepseek-field"><label for="deepseekModel">模型</label><select id="deepseekModel"><option value="deepseek-flash">DeepSeek Flash · 支持图片</option><option value="deepseek-v4-pro">DeepSeek V4 Pro · 文字</option></select></div>
+        <button id="hOpen" type="button" aria-expanded="false" aria-controls="hPanel" hidden><span>技能与记忆</span><small id="hBadge"></small></button>
+        <section id="hPanel" aria-label="技能与记忆" hidden>
+          <div class="hRow"><strong>技能与记忆</strong><button type="button" id="hClose">取消</button></div>
+          <div class="hScroll">
+            <div class="hGroup">
+              <div class="hRow"><label><input type="checkbox" id="hEnabled">DeepSeek Harness</label><button id="hRefresh" type="button">重新检测</button></div>
+              <p id="hRuntime"></p>
+              <p id="hInstall" hidden>请重新运行新版画布安装包修复内置组件。</p>
+              <div class="hRow"><span>文字推理强度</span><select aria-label="文字推理强度" id="hEffort"><option value="off">关闭</option><option value="low">低</option><option value="high">高</option><option value="max">最高</option></select></div>
+            </div>
+            <div class="hGroup">
+              <div class="hRow"><strong>项目技能</strong><button type="button" id="hImport">＋ 导入 SKILL.md</button></div>
+              <input type="file" id="hFiles" multiple accept=".md,text/markdown" hidden>
+              <p>勾选后模型会按需加载。仅支持文字指令，不运行脚本或读取附件目录。</p>
+              <div id="hSkills" style="display:grid;gap:6px"></div>
+            </div>
+            <div class="hGroup">
+              <div class="hRow"><label><input type="checkbox" id="hRecall">使用项目记忆</label><button type="button" id="hClear">清空</button></div>
+              <textarea id="hMemory" aria-label="项目记忆" maxlength="8000" placeholder="例如，主角始终穿深灰色风衣，默认画幅为 16:9。"></textarea>
+              <p>新对话会沿用本项目记忆。也可以在聊天中输入「记住：内容」直接保存。清空后点保存生效。</p>
+            </div>
+          </div>
+          <p id="hError" role="alert" hidden></p>
+          <div class="hRow"><small>仅存本机本项目。发送时会把启用的记忆和相关技能交给 DeepSeek。含图对话使用 Flash，附带全部勾选的技能正文。</small><button id="hSave" type="button">保存</button></div>
+        </section>
         <details id="deepseekKeySettings"><summary>API Key</summary><form id="deepseekKeyForm" class="deepseek-key-form">
           <input id="deepseekKey" type="password" aria-label="DeepSeek API Key" placeholder="输入 DeepSeek API Key" maxlength="512" autocomplete="off" spellcheck="false" />
           <button class="btn" type="submit">保存 Key</button>
@@ -1553,6 +1687,7 @@
   <div class="context-divider"></div>
   <button class="context-item" data-command="fit"><span class="ctx-icon"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span>适应视图<small>F</small></button>
   <button id="contextCropImage" class="context-item hidden-item" data-command="crop" data-action="crop"><span class="ctx-icon"><svg viewBox="0 0 24 24"><path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h13a2 2 0 0 1 2 2v13"/></svg></span>画面裁切</button>
+  <button id="contextCut" class="context-item hidden-item" data-command="roughcut"><span class="ctx-icon">✂</span>视频粗剪</button>
   <button id="contextCaptureFrame" class="context-item hidden-item" data-command="capture-frame"><span class="ctx-icon"><svg viewBox="0 0 24 24"><path d="M8 6l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></span>截取当前帧</button>
   <button id="contextCancelConnect" class="context-item hidden-item" data-command="cancel-connect"><span class="ctx-icon"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span>取消连线<small>Esc</small></button>
   <button id="contextDeleteEdge" class="context-item danger-item hidden-item" data-command="delete-edge"><span class="ctx-icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>删除连线<small>Del</small></button>
@@ -1562,6 +1697,22 @@
   <button id="contextCopyOriginal" class="context-item hidden-item" data-command="copy-original"><span class="ctx-icon"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></svg></span><span id="contextCopyLabel">复制原图（原始像素）</span></button>
 </div>
 
+<dialog id="cutDialog" class="modal" aria-label="视频粗剪">
+  <div class="modal-head"><h3>视频粗剪</h3><span id="cutTotal"></span><button type="button" id="cutClose" class="btn">关闭</button></div>
+  <fieldset disabled>
+    <video id="cutPlayer" playsinline preload="auto"></video>
+    <div class="cutRow"><button id="cutPlay">▶ 连续预览</button><input id="cutSeek" type="range" aria-label="当前片段播放位置" step="0.001"><span id="cutTime"></span></div>
+    <div class="cutRow">
+      <button id="cutMarkIn">设入点</button><input id="cutIn" aria-label="入点秒数" type="number" min="0" step="0.01">
+      <button id="cutMarkOut">设出点</button><input id="cutOut" aria-label="出点秒数" type="number" min="0" step="0.01">
+      <button id="cutReset">恢复整段</button><button id="cutSplit">✂ 分割</button><label><input type="checkbox" id="cutMute"> 静音</label>
+    </div>
+    <div class="cutRow cutZoomRow"><span>时间轴　<b id="cutElapsed">0:00.00</b></span><label>缩放　− <input type="range" id="cutZoom" min="0" max="5" step="0.25" value="0"> ＋</label></div>
+    <div id="cutStrip"><div id="cutTrack"></div></div>
+    <div class="cutRow"><select id="cutAdd" aria-label="重复追加片段"></select><button id="cutLeft">← 前移</button><button id="cutRight">后移 →</button><button id="cutDelete">移除片段</button></div>
+  </fieldset>
+  <div class="modal-foot"><span id="cutStatus" role="status"></span><button id="cutExport" class="btn accent">合成到新节点</button></div>
+</dialog>
 <dialog id="cropSourceDialog" class="modal" aria-labelledby="cropSourceTitle">
   <div class="modal-head"><h3 id="cropSourceTitle">选择要裁切的图片</h3><button id="cancelCropSource" type="button" class="inspector-close" aria-label="关闭">×</button></div>
   <div class="modal-body"><div class="form-item"><label for="cropSourceSelect">画布中的图片</label><select id="cropSourceSelect"></select></div></div>
@@ -1670,6 +1821,28 @@
 </div>
 
 <!-- 生成节点参数面板 -->
+<dialog id="initialParams" class="modal" aria-labelledby="initialTitle">
+  <div class="modal-head"><h3 id="initialTitle">初始参数设置</h3><button id="initialClose" type="button" class="inspector-close" aria-label="关闭">×</button></div>
+  <div class="initial-layout">
+    <nav id="initialModels" aria-label="选择模型"></nav>
+    <div class="initial-main">
+      <div class="initial-current">
+        <strong id="initialName"></strong>
+        <button id="initialDefault" type="button" class="btn"></button>
+      </div>
+      <div class="initial-scroll">
+        <div class="form-grid" id="initialFields"></div>
+        <p class="form-hint" id="initialOptions" role="status"></p>
+      </div>
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn" id="initialReset" type="button">恢复当前模型参数</button>
+    <span id="initialScope">仅影响本机新建的节点</span>
+    <button class="btn" id="initialCancel" type="button">取消</button>
+    <button class="btn accent" id="initialSave" type="button">保存全部</button>
+  </div>
+</dialog>
 <div id="presetMask" class="modal-mask">
   <div class="modal">
     <div class="modal-head"><h3>生成参数 · <span id="presetName">Qwen Image 2.1 生图</span></h3><button id="btnClosePreset" class="inspector-close" title="关闭">×</button></div>
@@ -3273,6 +3446,25 @@
       }
     });
     return map;
+  }
+  // Local preferences are copied only by the new-node path, never by restore/import/paste.
+  const initialKey = "local-infinite-canvas-initial-v1" + relayScope;
+  function readInitialParams() {
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(initialKey)); } catch (_) {}
+    return {
+      image: getImagePreset(saved?.image).id,
+      video: getVideoPreset(saved?.video).id,
+      params: normalizePresetParamsMap(saved?.params, null, true)
+    };
+  }
+  function initialNodeParams(kind) {
+    if (kind !== "image" && kind !== "video") return {};
+    const initial = readInitialParams();
+    return {
+      presetId: initial[kind], alternatePresetId: initial[kind === "image" ? "video" : "image"],
+      presetParamsById: initial.params, h3SeedV2: true
+    };
   }
   function presetParamsFor(node, preset) {
     preset = preset || getPresetById(node && node.presetId);
@@ -6270,6 +6462,38 @@
   }
   const contextDownloadSelected = document.getElementById("contextDownloadSelected");
   const contextUngroup = document.getElementById("contextUngroup");
+  function cutSources(clicked) {
+    const nodes = clicked && !state.selected.has(clicked.id) ? [clicked] : Array.from(state.selected,getNode);
+    return nodes.filter(n=>n?.kind==="video" && (n.resultAssetId || n.assetId))
+      .sort((a,b)=>a.x-b.x || a.y-b.y);
+  }
+  async function openRoughCut(nodes) {
+    if (!nodes.length) return;
+    const project=currentProjectId;
+    const cutSource=n=>{
+      const id=n.resultAssetId || n.assetId;
+      if(nodes.includes(n))nodeEls.get(n.id)?.querySelector("video")?.pause();
+      return {name:n.title || n.sourceName || "视频",load:async()=> (await assetGet(id))?.blob};
+    };
+    const sources=nodes.map(cutSource);
+    const others=state.nodes.filter(n=>!nodes.includes(n)&&n.kind==="video"&&(n.resultAssetId||n.assetId)).map(cutSource);
+    try {
+      const editor=await import("./roughcut.mjs");
+      const dialog=document.getElementById("cutDialog");
+      if (project!==currentProjectId || dialog.open) return;
+      await editor.edit(dialog,sources,async blob=>{
+        if(project!==currentProjectId) throw Error("项目已切换");
+        const name="粗剪-"+Date.now()+"."+(blob.type==="video/mp4"?"mp4":"webm"),id=uid("a");
+        const ok=await assetPut(id,blob,{name,mime:blob.type,kind:"video",revision:uid("v")});
+        if(!ok || project!==currentProjectId) throw Error("保存失败，请检查存储空间和当前项目");
+        const last=nodes.at(-1),size=NODE_DEFAULTS.video;
+        const point={x:last.x+last.w+90+size.w/2,y:last.y+size.h/2};
+        while(state.nodes.some(n=>Math.abs(n.x+n.w/2-point.x)<(n.w+size.w)/2 && Math.abs(n.y+n.h/2-point.y)<(n.h+size.h)/2))point.x+=size.w+90;
+        const node=addNodeAt("video",point,{silent:true,asset:{id,name,title:name,mime:blob.type}});
+        centerOnNode(node.id);saveNow();toast("粗剪已保存为新视频节点，可右键下载");
+      },others);
+    } catch(error){toast("无法打开粗剪，请检查桌面版组件。"+error.message)}
+  }
   function selectedMediaAssetIds() {
     const ids = new Set();
     for (const nodeId of state.selected) {
@@ -6296,11 +6520,13 @@
     contextMenu.querySelectorAll("[data-create],[data-command='fit']").forEach(function (item) { item.classList.remove("hidden-item"); });
     contextCropImage.classList.toggle("hidden-item", !!pendingConnectSource);
     contextCaptureFrame.classList.add("hidden-item");
+    document.getElementById("contextCut").classList.add("hidden-item");
     const title = document.getElementById("contextMenuTitle");
     const cancel = document.getElementById("contextCancelConnect");
     const delEdge = document.getElementById("contextDeleteEdge");
     const dl = document.getElementById("contextDownloadMedia"); if (dl) dl.classList.add("hidden-item");
     const co = document.getElementById("contextCopyOriginal"); if (co) co.classList.add("hidden-item");
+    document.getElementById("contextCut").classList.toggle("hidden-item", !!sharedCanvas || !!pendingConnectSource || !cutSources().length);
     setContextSelectedDownload(!pendingConnectSource && state.selected.size > 1 ? selectedMediaAssetIds().size : 0);
     if (pendingConnectSource) {
       contextMenu.classList.add("connecting");
@@ -6323,6 +6549,7 @@
     setContextGroup();
     contextCropImage.classList.add("hidden-item");
     contextCaptureFrame.classList.add("hidden-item");
+    document.getElementById("contextCut").classList.add("hidden-item");
     setContextSelectedDownload(0);
     const title = document.getElementById("contextMenuTitle");
     const cancel = document.getElementById("contextCancelConnect");
@@ -6344,6 +6571,7 @@
     setContextGroup(n?.groupId);
     contextCropImage.classList.toggle("hidden-item", !canCropImage(n));
     contextCaptureFrame.classList.toggle("hidden-item", !canCaptureVideoFrame(n));
+    document.getElementById("contextCut").classList.toggle("hidden-item", !!sharedCanvas || !cutSources(n).length);
     setContextSelectedDownload(state.selected.size > 1 ? selectedMediaAssetIds().size : 0);
     const title = document.getElementById("contextMenuTitle");
     const cancel = document.getElementById("contextCancelConnect");
@@ -6388,6 +6616,7 @@
     const co = document.getElementById("contextCopyOriginal"); if (co) co.classList.add("hidden-item");
     contextCropImage.classList.add("hidden-item");
     contextCaptureFrame.classList.add("hidden-item");
+    document.getElementById("contextCut").classList.add("hidden-item");
     setContextSelectedDownload(0);
     setContextGroup();
     edgeContextId = ""; mediaContextId = "";
@@ -6459,6 +6688,10 @@
       hideContextMenu();
       if (node) captureVideoFrame(node);
       return;
+    }
+    if (item.dataset.command === "roughcut") {
+      const sources=cutSources(getNode(mediaContextId));
+      hideContextMenu();void openRoughCut(sources);return;
     }
     if (item.dataset.command === "download-selected") {
       const assetIds = selectedMediaAssetIds();
@@ -6843,6 +7076,7 @@
       w: d.w, h: d.h, text: d.text, color: d.color, fontSize: d.fontSize, sizeV2: true,
       title: asset?.title || d.title || "", titleEdited: !!asset?.title,
       assetId: asset?.id, sourceName: asset?.name, mime: asset?.mime,
+      ...initialNodeParams(d.kind),
       kind: d.kind || "", generator: !!extra.generator, z: maxZ + 1
     });
     state.nodes.push(node); state.selected.clear(); state.selectedEdges.clear(); state.selected.add(node.id);
@@ -7146,24 +7380,13 @@
     presetDraftMap[preset.id] = normalizePresetParams(next, preset);
   }
 
-  function renderPresetFields() {
-    const node = presetEditNodeId ? getNode(presetEditNodeId) : null;
-    if (!node) return;
-    const preset = getPresetById(document.getElementById("presetSelect").value);
-    presetRenderId = preset.id;
-    document.getElementById("presetName").textContent = preset.name;
-    document.getElementById("presetHint").textContent =
-      preset.inputVideoNode ? preset.note :
-        "已内置「" + preset.name + "」工作流，无需粘贴 JSON 或填写节点 ID。提示词来自本节点下方文本或连入的文本节点；参数改动只影响当前节点。";
-    const params = draftParams(preset);
-    const host = document.getElementById("presetFields");
-    host.innerHTML = "";
+  function renderParamInputs(host, preset, params, prefix, compact) {
     preset.params.forEach(function (p) {
       const item = document.createElement("div");
-      item.className = "form-item full";
+      item.className = compact && !p.hint && !p.fetchOptionsFrom && p.type !== "text" ? "form-item" : "form-item full";
       const label = document.createElement("label");
       label.textContent = p.label;
-      label.htmlFor = "preset_" + p.key;
+      label.htmlFor = prefix + p.key;
       item.appendChild(label);
       let input;
       if (p.type === "select") {
@@ -7183,12 +7406,13 @@
       } else {
         input = document.createElement("input");
         input.type = "number";
+        if (compact) input.required = true;
         if (p.min !== undefined) input.min = p.min;
         if (p.max !== undefined) input.max = p.max;
         if (p.step !== undefined) input.step = p.step;
         input.value = params[p.key] === undefined ? p.default : params[p.key];
       }
-      input.id = "preset_" + p.key;
+      input.id = prefix + p.key;
       input.dataset.presetKey = p.key;
       item.appendChild(input);
       if (p.hint) {
@@ -7199,6 +7423,121 @@
       }
       host.appendChild(item);
     });
+  }
+
+  const initialDialog = document.getElementById("initialParams");
+  const initialModels = document.getElementById("initialModels");
+  const initialFields = document.getElementById("initialFields");
+  const initialDefault = document.getElementById("initialDefault");
+  const initialOptions = document.getElementById("initialOptions");
+  let initialDraft = null, initialPreset = null;
+
+  function initialKind(preset) { return VIDEO_PRESETS.includes(preset) ? "video" : "image"; }
+  function refreshInitialSelection() {
+    for (const button of initialModels.querySelectorAll("button")) {
+      const preset = getPresetById(button.dataset.model);
+      button.setAttribute("aria-pressed", String(preset.id === initialPreset.id));
+      button.querySelector("small").hidden = initialDraft[initialKind(preset)] !== preset.id;
+    }
+    const kind = initialKind(initialPreset);
+    initialDefault.disabled = initialDraft[kind] === initialPreset.id;
+    initialDefault.textContent = (initialDefault.disabled ? "✓ 已设为" : "设为") + (kind === "video" ? "视频默认" : "图片默认");
+  }
+  function captureInitial() {
+    const next = {};
+    for (const input of initialFields.querySelectorAll("[data-preset-key]")) {
+      if (!input.reportValidity()) return false;
+      next[input.dataset.presetKey] = input.type === "number" ? Number(input.value) : input.value;
+    }
+    initialDraft.params[initialPreset.id] = normalizePresetParams(next, initialPreset);
+    return true;
+  }
+  function displayInitial(preset) {
+    initialPreset = preset;
+    refreshInitialSelection();
+    document.getElementById("initialName").textContent = preset.name;
+    initialFields.replaceChildren();
+    renderParamInputs(initialFields, preset, initialDraft.params[preset.id], "initial_", true);
+    initialFields.parentElement.scrollTop = 0;
+    initialOptions.textContent = "";
+    for (const spec of preset.params.filter(p => p.fetchOptionsFrom)) {
+      const sel = document.getElementById("initial_" + spec.key);
+      initialOptions.textContent = "正在从当前 ComfyUI 读取可用选项…";
+      fetchPresetOptions(spec).then(options => {
+        if (!sel.isConnected || !initialDraft) return;
+        // Keep stored choices, even when the backend is offline or has been switched.
+        const current = sel.value;
+        const values = spec.options ? options?.filter(value => spec.options.includes(value)) : options;
+        if (!values?.length) throw new Error();
+        if (!spec.options) {
+          sel.replaceChildren();
+          for (const value of new Set([current, ...values])) sel.add(new Option(value, value));
+          sel.value = current;
+        }
+        initialOptions.textContent = values.includes(current) ? "已从当前 ComfyUI 读取可用选项。" :
+          "当前 ComfyUI 未列出已保存的选项。已保留原值，请按需要更换。";
+        sel.addEventListener("change", () => { initialOptions.textContent = values.includes(sel.value) ?
+          "已从当前 ComfyUI 读取可用选项。" : "当前 ComfyUI 未列出该选项。"; });
+      }).catch(() => {
+        if (sel.isConnected && initialDraft) initialOptions.textContent = "暂时读不到 ComfyUI 选项，已保留原值。连接后重新打开即可刷新。";
+      });
+    }
+  }
+  function openInitialParams() {
+    initialDraft = readInitialParams();
+    initialModels.replaceChildren();
+    for (const [label, presets] of [["图片模型", IMAGE_PRESETS], ["视频模型", VIDEO_PRESETS]]) {
+      const title = document.createElement("h4");
+      title.textContent = label;
+      initialModels.append(title);
+      for (const preset of presets) {
+        const button = document.createElement("button"), badge = document.createElement("small");
+        button.type = "button";
+        button.dataset.model = preset.id;
+        button.title = preset.name;
+        button.textContent = preset.shortName || preset.name;
+        badge.textContent = "默认";
+        button.append(badge);
+        button.onclick = () => { if (preset !== initialPreset && captureInitial()) displayInitial(preset); };
+        initialModels.append(button);
+      }
+    }
+    displayInitial(getImagePreset(initialDraft.image));
+    initialDialog.showModal();
+    initialModels.querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest", inline:"nearest"});
+  }
+  initialDefault.onclick = () => {
+    initialDraft[initialKind(initialPreset)] = initialPreset.id;
+    refreshInitialSelection();
+  };
+  document.getElementById("initialReset").onclick = () => {
+    initialDraft.params[initialPreset.id] = defaultPresetParams(initialPreset);
+    displayInitial(initialPreset);
+  };
+  document.getElementById("initialSave").onclick = () => {
+    if (!captureInitial()) return;
+    try { localStorage.setItem(initialKey, JSON.stringify(initialDraft)); }
+    catch (_) { initialOptions.textContent = "保存失败，请检查本机存储空间。"; return; }
+    initialDialog.close();
+    toast("初始参数已保存，仅对本机新建的节点生效");
+  };
+  document.getElementById("initialClose").onclick = document.getElementById("initialCancel").onclick = () => initialDialog.close();
+  initialDialog.addEventListener("close", () => { initialDraft = initialPreset = null; initialFields.replaceChildren(); });
+  document.getElementById("btnInitialParams").onclick = openInitialParams;
+
+  function renderPresetFields() {
+    const node = presetEditNodeId ? getNode(presetEditNodeId) : null;
+    if (!node) return;
+    const preset = getPresetById(document.getElementById("presetSelect").value);
+    presetRenderId = preset.id;
+    document.getElementById("presetName").textContent = preset.name;
+    document.getElementById("presetHint").textContent =
+      preset.inputVideoNode ? preset.note :
+        "已内置「" + preset.name + "」工作流，无需粘贴 JSON 或填写节点 ID。提示词来自本节点下方文本或连入的文本节点；参数改动只影响当前节点。";
+    const params = draftParams(preset);
+    const host = document.getElementById("presetFields");
+    host.innerHTML = "";
+    renderParamInputs(host, preset, params, "preset_", false);
     const note = document.createElement("div");
     note.className = "form-hint full";
     note.textContent = preset.note + " 种子填 -1 表示每次随机；带选项的参数优先按你本机 ComfyUI 的真实列表填充。";
@@ -8382,6 +8721,162 @@
     if (Array.from(deepseekModel.options).some(option => option.value === saved?.model)) deepseekPreferredModel = saved.model;
   } catch (_) { /* defaults */ }
 
+  const harnessLocal = !sharedCanvas && ["localhost", "127.0.0.1"].includes(location.hostname);
+  const h = {};
+  for (const key of ["Open","Panel","Badge","Close","Enabled","Refresh","Runtime","Install","Effort","Import",
+                     "Files","Skills","Recall","Memory","Clear","Error","Save"]) h[key] = document.getElementById("h"+key);
+  const harnessKey = project => "local-infinite-canvas-harness-v1:" + project;
+  let harnessSettings, harnessDraft, harnessReady = false;
+  function readHarness(project) {
+    const defaults = {
+      enabled:false, recall:true, memory:"", effort:"high",
+      skills:[
+        { name:"图片提示词", description:"将画面想法整理成可直接使用的生图提示词。", enabled:false,
+          body:"围绕用户的画面需求写一段可直接复制的图片生成提示词。按主体、环境、构图、光线、材质与风格组织，保留明确约束及素材引用。不要擅自改变人物、文字或尺寸。用户没有要求解释时只给提示词。" },
+        { name:"视频分镜", description:"按时长拆分镜头，设计动作、运镜和衔接。", enabled:false,
+          body:"把视频创意拆成按时间排序的分镜。先核实总时长，再为每个镜头列出时间段、景别、画面动作、镜头运动、声音。保证动作可执行，并检查相邻镜头的站位、光线、道具与时长连续性。保留原素材引用。" }
+      ]
+    };
+    try {
+      const data = JSON.parse(localStorage.getItem(harnessKey(project)));
+      if (typeof data?.memory === "string" && Array.isArray(data.skills)) return data;
+    } catch (_) {}
+    return defaults;
+  }
+  function updateHarnessBadge() {
+    h.Open.hidden = !harnessLocal;
+    if (!harnessSettings) return;
+    const {enabled,skills,recall,memory} = harnessSettings;
+    const image = deepseekConversation?.draftImages.length || deepseekConversation?.messages.some(m=>m.images?.length);
+    h.Open.toggleAttribute("data-active",enabled);
+    h.Badge.textContent = enabled ? [image ? "Flash 图文" : "Harness", skills.filter(s=>s.enabled).length+" 项技能",
+      recall && memory ? "记忆已启用" : ""].filter(Boolean).join(" · ") + "  ›" : "未开启  ›";
+  }
+  async function detectHarness() {
+    h.Refresh.disabled = true;
+    h.Runtime.textContent = "正在检测本机运行组件…";
+    try {
+      const response = await fetch("/_canvas/harness/status",{method:"POST",headers:{"X-Canvas-Harness":"1"}});
+      const result = await response.json();
+      harnessReady = response.ok && result.ready === true;
+      h.Runtime.textContent = harnessReady ? (result.bundled ? "已内置 dsh " : "已检测到 dsh ") + result.version + "，沿用 DeepSeek API Key。" : "未找到运行组件。";
+    } catch (_) {
+      harnessReady = false;
+      h.Runtime.textContent = "未能检测运行组件，请确认已更新桌面客户端。";
+    } finally {
+      h.Install.hidden = harnessReady;
+      h.Refresh.disabled = false;
+    }
+  }
+  function harnessError(text) { h.Error.hidden = !text; h.Error.textContent = text; }
+  function renderSkills() {
+    h.Skills.replaceChildren();
+    for (const item of harnessDraft.skills) {
+      const card = document.createElement("div"), row = document.createElement("div");
+      card.className="hCard"; row.className="hRow";
+      const label = document.createElement("label"), input = document.createElement("input");
+      input.type="checkbox"; input.checked=item.enabled;
+      input.onchange = () => { item.enabled=input.checked; if(input.checked) h.Enabled.checked=true; };
+      label.append(input,document.createTextNode(item.name));
+      row.append(label);
+      if (item.imported) {
+        const remove = document.createElement("button");
+        remove.type="button"; remove.textContent="移除";
+        remove.onclick = () => { harnessDraft.skills=harnessDraft.skills.filter(s=>s!==item); renderSkills(); };
+        row.append(remove);
+      }
+      const desc = document.createElement("p"); desc.textContent=item.description;
+      const detail = document.createElement("details"), summary = document.createElement("summary");
+      summary.textContent="查看指令";
+      const body = document.createElement("p"); body.textContent=item.body; body.style.whiteSpace="pre-wrap";
+      detail.append(summary,body); card.append(row,desc,detail); h.Skills.append(card);
+    }
+  }
+  function closeHarness() {
+    h.Panel.hidden=true; h.Open.setAttribute("aria-expanded","false"); harnessDraft=null;
+  }
+  h.Open.onclick = () => {
+    if (!harnessLocal || !currentProjectId || !harnessSettings) return;
+    harnessDraft=JSON.parse(JSON.stringify(harnessSettings));
+    h.Enabled.checked=harnessDraft.enabled;
+    h.Memory.value=harnessDraft.memory;
+    h.Recall.checked=harnessDraft.recall;
+    h.Effort.value=harnessDraft.effort;
+    h.Open.setAttribute("aria-expanded","true"); h.Panel.hidden=false;
+    h.Panel.querySelector(".hScroll").scrollTop=0;
+    harnessError(""); renderSkills(); void detectHarness();
+    h.Close.focus();
+  };
+  h.Panel.onkeydown = event => {
+    if (event.key!=="Tab") return;
+    if (event.shiftKey && event.target===h.Close) { h.Save.focus(); event.preventDefault(); }
+    else if (!event.shiftKey && event.target===h.Save) { h.Close.focus(); event.preventDefault(); }
+  };
+  h.Close.onclick = () => { closeHarness(); h.Open.focus(); };
+  h.Clear.onclick = () => { h.Memory.value=""; h.Memory.focus(); };
+  h.Memory.oninput = () => { if (h.Memory.value.trim()) h.Enabled.checked=h.Recall.checked=true; };
+  h.Refresh.onclick = detectHarness;
+  h.Import.onclick = () => h.Files.click();
+  function parseSkill(text,file) {
+    text=text.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").trim();
+    const front=text.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+    const body=text.slice(front?.[0].length || 0).trim();
+    if(!body || body.length>32000 || body.includes("\0")) throw new Error("技能正文需为 1 至 32000 个字符。");
+    const field=key=>(front?.[1].match(new RegExp("^"+key+":[ \\t]*(.*)$","m"))?.[1] || "").trim().replace(/^["']|["']$/g,"");
+    const name=field("name") || body.match(/^#\s+(.+)$/m)?.[1] || file.name.replace(/\.md$/i,"");
+    const desc=field("description");
+    return { name:name.slice(0,80), description:(!desc || /^[>|]/.test(desc) ? body.slice(0,100) : desc).slice(0,400),
+      body, enabled:true, imported:true };
+  }
+  h.Files.onchange = async () => {
+    const files=Array.from(h.Files.files), draft=harnessDraft;
+    h.Files.value=""; harnessError("");
+    if (!files.length || !draft) return;
+    try {
+      if (files.length+draft.skills.length>24) throw new Error("每个项目最多保存 24 项技能。");
+      const next=[...draft.skills];
+      for (const file of files) {
+        if (!/\.md$/i.test(file.name) || file.size>160000) throw new Error("请导入不超过 160 KB 的 Markdown 文件。");
+        const skill=parseSkill(await file.text(),file);
+        if (next.some(s=>s.name===skill.name)) throw new Error("已有同名技能，请先移除或改名。");
+        next.push(skill);
+      }
+      if (harnessDraft!==draft) return;
+      draft.skills=next; h.Enabled.checked=true; renderSkills();
+      h.Skills.lastElementChild?.scrollIntoView({block:"nearest"});
+    } catch (error) { if (harnessDraft===draft) harnessError(error.message); }
+  };
+  function persistHarness(value) {
+    if (!harnessLocal || !currentProjectId || currentProjectId!==deepseekChats?.projectId) return false;
+    try { localStorage.setItem(harnessKey(currentProjectId),JSON.stringify(value)); }
+    catch (_) { return false; }
+    harnessSettings=value; updateHarnessBadge(); return true;
+  }
+  h.Save.onclick = () => {
+    const selected=harnessDraft.skills.filter(s=>s.enabled);
+    if (selected.length>12 || selected.reduce((n,s)=>n+s.body.length,0)>64000)
+      return harnessError("最多启用 12 项技能，正文合计不能超过 64000 个字符。");
+    const next={...harnessDraft,enabled:h.Enabled.checked,recall:h.Recall.checked,memory:h.Memory.value.trim(),effort:h.Effort.value};
+    if (!persistHarness(next)) return harnessError("保存失败，请检查本机存储空间。");
+    closeHarness(); showDeepSeekStatus("已保存本项目的技能与记忆。"); deepseekInput.focus();
+  };
+  function rememberLocally(text) {
+    const match=text.match(/^(?:\/记住\s+|(?:请)?记住[：:，,]\s*)([\s\S]+)/);
+    if (!match || !harnessSettings?.enabled || deepseekConversation.draftImages.length) return false;
+    if (!harnessSettings.recall) {
+      showDeepSeekStatus("已关闭项目记忆，请在「技能与记忆」中开启后再保存。",true);
+      return true;
+    }
+    const memory=[harnessSettings.memory,match[1].trim()].filter(Boolean).join("\n");
+    if(memory.length>8000 || !persistHarness({...harnessSettings,recall:true,memory})) {
+      showDeepSeekStatus("未能保存，请在项目记忆中精简内容或检查本机空间。",true);
+    } else {
+      deepseekInput.value=deepseekConversation.draftText="";
+      showDeepSeekStatus("已记住，保存在本项目中。这条指令没有发送给模型。");
+    }
+    return true;
+  }
+
   function showDeepSeekStatus(message, error = false) {
     deepseekStatus.textContent = message;
     deepseekStatus.toggleAttribute("data-error", error);
@@ -8461,7 +8956,7 @@
     }
     deepseekProjectChats.delete(projectId);
     if (deepseekChats === chats) { deepseekChats = null; deepseekConversation = null; }
-    try { localStorage.removeItem(deepseekChatKey(projectId)); } catch (_) { /* local storage may be unavailable */ }
+    try { if (harnessLocal) localStorage.removeItem(harnessKey(projectId)); localStorage.removeItem(deepseekChatKey(projectId)); } catch (_) { /* local storage may be unavailable */ }
   }
 
   function renderDeepSeekImages(container, images, onRemove) {
@@ -8488,11 +8983,11 @@
     }
   }
 
-  function showDeepSeekMessage(role, text, images = []) {
+  function showDeepSeekMessage(role, text, images = [], source = "DeepSeek") {
     const bubble = document.createElement("article");
     bubble.className = "deepseek-message " + role;
     const label = document.createElement("b"), content = document.createElement("p");
-    label.textContent = role === "user" ? "你" : "DeepSeek";
+    label.textContent = role === "user" ? "你" : source;
     content.textContent = text;
     bubble.appendChild(label);
     if (images.length) {
@@ -8508,7 +9003,7 @@
 
   function renderDeepSeekConversation() {
     deepseekLog.replaceChildren();
-    for (const entry of deepseekConversation.messages) showDeepSeekMessage(entry.role, entry.content, entry.images);
+    for (const entry of deepseekConversation.messages) showDeepSeekMessage(entry.role, entry.content, entry.images, entry.source);
     deepseekLog.scrollTop = deepseekLog.scrollHeight;
   }
 
@@ -8564,6 +9059,8 @@
     deepseekNew.disabled = busy || attaching;
     deepseekThread.disabled = busy || attaching;
     deepseekModel.disabled = busy || attaching;
+    h.Open.disabled = busy || attaching;
+    updateHarnessBadge();
     deepseekAttach.disabled = deepseekUseSelected.disabled = !allowImages;
     deepseekDraftImages.hidden = busy;
   }
@@ -8711,7 +9208,7 @@
     }
   }
 
-  async function deepSeekRequestBody(model, messages, draftImages, signal) {
+  async function deepSeekRequestBody(model, messages, draftImages, signal, options, useHarness) {
     const localImages = new Map(draftImages.map(image => [image.id, image.blob]));
     const references = deepSeekReferences(messages);
     const turns = [];
@@ -8731,7 +9228,18 @@
       }
       turns.push({ role: entry.role, content });
     }
-    const body = JSON.stringify({ model, messages: turns });
+    if (options && !useHarness) {
+      const context = [
+        options.memory && "当前项目记忆，仅供参考\n"+options.memory,
+        ...options.skills.map(s=>"按需使用项目技能「"+s.name+"」\n"+s.body)
+      ].filter(Boolean).join("\n\n");
+      if (context) {
+        const last=turns[turns.length-1], prefix=context+"\n\n当前用户消息\n";
+        if (typeof last.content==="string") last.content=prefix+last.content;
+        else last.content.unshift({type:"text",text:prefix});
+      }
+    }
+    const body = JSON.stringify({ model, messages: turns, ...(useHarness ? options : {}) });
     if (new Blob([body]).size > DEEPSEEK_REQUEST_LIMIT) throw new Error("对话超过请求大小上限，请移除本次附件或新建对话。");
     return body;
   }
@@ -8742,6 +9250,7 @@
     }
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let buffered = "", answer = "", finish = "";
+    const loaded = new Set();
     try {
       for (;;) {
         const { done, value } = await reader.read();
@@ -8751,9 +9260,10 @@
         for (const line of lines) {
           if (!line.startsWith("data:")) continue;
           const data = line.slice(5).trim();
-          if (data === "[DONE]") return { answer, finish };
+          if (data === "[DONE]") return { answer, finish, loaded:[...loaded] };
           const packet = JSON.parse(data);
           if (packet.error) throw new Error(packet.error.message || "DeepSeek 返回错误。");
+          if (typeof packet.canvas_skill === "string") loaded.add(packet.canvas_skill);
           const choice = packet.choices?.[0];
           if (choice?.finish_reason) finish = choice.finish_reason;
           if (typeof choice?.delta?.content === "string") {
@@ -8777,6 +9287,9 @@
         deepseekKeySettings.open = !deepseekApiKey;
       }
     }
+    closeHarness();
+    harnessSettings = open && harnessLocal ? readHarness(currentProjectId) : null;
+    updateHarnessBadge();
     deepseekPanel.hidden = !open;
     deepseekButton.setAttribute("aria-expanded", String(open));
     deepseekButton.classList.toggle("active", open);
@@ -8946,6 +9459,7 @@
     event.preventDefault();
     const content = deepseekInput.value.trim(), conversation = deepseekConversation, chats = deepseekChats, apiKey = deepseekApiKey;
     if (!conversation || deepseekSend.disabled || (!content && !conversation.draftImages.length)) return;
+    if (rememberLocally(content)) return;
     if (!apiKey) {
       showDeepSeekStatus("请先保存 DeepSeek API Key。", true);
       deepseekKeySettings.open = true;
@@ -8953,30 +9467,37 @@
       return;
     }
     const images = conversation.draftImages, model = deepseekModel.value;
+    const options = harnessLocal && harnessSettings?.enabled ? {
+      skills:harnessSettings.skills.filter(s=>s.enabled).map(({name,description,body})=>({name,description,body})),
+      memory:harnessSettings.recall ? harnessSettings.memory : "", effort:harnessSettings.effort
+    } : null;
+    const useHarness = !!options && !images.length && !conversation.messages.some(m=>m.images?.length);
     const user = { role: "user", content };
     if (images.length) user.images = images.map(({ id, name }) => ({ id, name }));
     const request = new AbortController();
     conversation.request = request;
     closeDeepSeekMentions();
     refreshDeepSeekControls();
-    showDeepSeekStatus("正在等待 DeepSeek 回复…");
+    showDeepSeekStatus(useHarness ? "正在启动 DeepSeek Harness 并加载项目上下文…" : "正在等待 DeepSeek 回复…");
     showDeepSeekMessage(user.role, user.content, images);
-    const bubble = showDeepSeekMessage("assistant", "…");
+    const bubble = showDeepSeekMessage("assistant", "…", [], useHarness ? "DeepSeek Harness" : "DeepSeek");
     deepseekLog.scrollTop = deepseekLog.scrollHeight;
     try {
-      const body = await deepSeekRequestBody(model, [...conversation.messages, user], images, request.signal);
+      const body = await deepSeekRequestBody(model, [...conversation.messages, user], images, request.signal, options, useHarness);
       request.signal.throwIfAborted();
-      const response = await fetch(relayScope + "/deepseek/chat", {
+      const response = await fetch(useHarness ? "/_canvas/harness/chat" : relayScope + "/deepseek/chat", {
         method: "POST", signal: request.signal,
-        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json",
+          ...(useHarness ? {"X-Canvas-Harness":"1"} : {}) },
         body,
       });
       if (!response.ok) {
         const error = await response.json().catch(() => null);
         throw new Error(error?.error?.message || "DeepSeek 请求失败（HTTP " + response.status + "）。");
       }
-      const { answer, finish } = await readDeepSeekStream(response, function (text) {
+      const { answer, finish, loaded } = await readDeepSeekStream(response, function (text) {
         bubble.textContent = text;
+        if (conversation === deepseekConversation && useHarness) showDeepSeekStatus("Harness 正在回复…");
         if (bubble.isConnected) deepseekLog.scrollTop = deepseekLog.scrollHeight;
       });
       request.signal.throwIfAborted();
@@ -8987,7 +9508,11 @@
         return;
       }
       if (!stored.every(Boolean)) conversation.unsavedFrom ??= conversation.messages.length;
-      conversation.messages.push(user, { role: "assistant", content: answer });
+      let source = useHarness ? "DeepSeek Harness" : "DeepSeek";
+      if (useHarness && loaded.length) source += " · 已加载 " + loaded.join("、");
+      if (options?.memory) source += " · 已附项目记忆";
+      if (options && !useHarness && options.skills.length) source += " · 已附 " + options.skills.length + " 项技能";
+      conversation.messages.push(user, { role: "assistant", content: answer, source });
       conversation.draftText = "";
       clearDeepSeekDraft(conversation);
       if (conversation === deepseekConversation) {
@@ -12221,14 +12746,16 @@
   document.getElementById("btnZoomOut").addEventListener("click", function () { zoomBy(1 / 1.2); });
   document.getElementById("btnZoomReset").addEventListener("click", resetZoom);
   document.addEventListener("keydown", function (e) {
-    if (e.isComposing || e.keyCode === 229 || generationHistoryDialog.open || canvasUpdateDialog.open || isCropDialogOpen()) return;
+    if (e.isComposing || e.keyCode === 229 || document.getElementById("cutDialog").open || initialDialog.open || generationHistoryDialog.open || canvasUpdateDialog.open || isCropDialogOpen()) return;
     const target = e.target;
     if (e.key === "Escape" && openDockButton) {
       closeDockPopup(true); e.preventDefault(); return;
     }
     if (target.closest?.("#deepseekPanel, #btnDeepSeek")) {
       if (e.key === "Escape" && !deepseekPanel.hidden) {
-        setDeepSeekOpen(false); deepseekButton.focus(); e.preventDefault();
+        if (!h.Panel.hidden) { closeHarness(); h.Open.focus(); }
+        else { setDeepSeekOpen(false); deepseekButton.focus(); }
+        e.preventDefault();
       }
       return;
     }

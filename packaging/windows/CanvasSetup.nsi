@@ -142,6 +142,7 @@ Section "无限画布"
   IfFileExists "$INSTDIR\index.html" occupied
   IfFileExists "$INSTDIR\server.py" occupied
   IfFileExists "$INSTDIR\canvas_packaged_launcher.py" occupied
+  IfFileExists "$INSTDIR\harness\*.*" occupied
   IfFileExists "$INSTDIR\runtime\*.*" occupied
   IfFileExists "$INSTDIR\Uninstall.exe" occupied
   Goto install
@@ -263,6 +264,11 @@ Section "Uninstall"
     Delete "$INSTDIR\server.py"
     Delete "$INSTDIR\canvas_network.py"
     Delete "$INSTDIR\canvas_transfer.py"
+    Delete "$INSTDIR\canvas_harness.py"
+    Delete "$INSTDIR\roughcut.mjs"
+    Delete "$INSTDIR\vendor\mediabunny.min.mjs"
+    Delete "$INSTDIR\vendor\mediabunny-LICENSE.txt"
+    RMDir "$INSTDIR\vendor"
     Delete "$INSTDIR\canvas_resume.py"
     Delete "$INSTDIR\InfiniteCanvasUpload\__init__.py"
     Delete "$INSTDIR\InfiniteCanvasUpload\README.txt"
@@ -294,6 +300,7 @@ Section "Uninstall"
     Delete "$INSTDIR\Uninstall.exe"
     Delete "$INSTDIR\__pycache__\server.cpython-*.pyc"
     RMDir "$INSTDIR\__pycache__"
+    !include "harness-uninstall.nsh"
     !include "runtime-uninstall.nsh"
     RMDir "$INSTDIR\runtime"
     RMDir "$INSTDIR"

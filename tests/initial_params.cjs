@@ -1,0 +1,96 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+(async()=>{
+  const browser=await chromium.launch({channel:"msedge",headless:true});
+  try {
+    const errors=[];
+    const page=await browser.newPage({viewport:{width:1366,height:800}});
+    const clip="alternate_h3_encoder.safetensors";
+    page.on("pageerror",e=>{errors.push(e.message); console.error(e.message)});
+    page.setDefaultTimeout(4000);
+    await page.route("**/*",r=>{
+      const url=new URL(r.request().url());
+      if(url.pathname==="/index.html")return r.fulfill({path:path.join(process.argv[2]||path.resolve(__dirname,".."),"index.html")});
+      if(url.pathname.endsWith("/CLIPLoader"))return r.fulfill({json:{CLIPLoader:{input:{required:{clip_name:[[clip]]}}}}});
+      return r.abort();
+    });
+    await page.goto("http://127.0.0.1:8123/index.html");
+    await page.click("#coverEnter");
+    page.once("dialog",d=>d.accept("本机预设"));
+    await page.click("#btnNewProject");
+    const loc=s=>page.locator(s);
+    const open=()=>page.click("#btnInitialParams");
+    const go=id=>loc('#initialModels button[data-model="'+id+'"]').click();
+    const newNode=async(type,x=480,y=370)=>{
+      await page.mouse.click(x,y,{button:'right'});
+      await loc('.context-item[data-create="'+type+'"]').click();
+    };
+    const snapshot=async()=>{
+      await page.click("#saveChip");
+      return page.evaluate(()=>JSON.parse(localStorage.getItem("local-infinite-canvas-v2")));
+    };
+    await newNode('image');
+    const first=(await snapshot()).nodes[0];
+    assert.equal(first.presetId,"qwen-image-21");
+    await open();
+    assert.equal(await loc("#initialModels button").count(),11);
+    for (const id of await loc("#initialModels button").evaluateAll(bs=>bs.map(b=>b.dataset.model))){
+      await go(id);
+      assert.equal(await loc('#initialModels [aria-pressed=true]').getAttribute("data-model"),id);
+      assert.deepEqual(await loc("#initialFields :invalid").evaluateAll(es=>es.map(e=>[e.id,e.value,e.validationMessage])),[]);
+    }
+    await go('qwen-image-21');
+    await page.fill('#initial_megapixels','1.75');
+    await go('moss-t2i');
+    await page.fill('#initial_steps','17');
+    await page.click('#initialDefault');
+    await go('minimax-h3-wenwu');
+    await page.selectOption('#initial_clipName',clip);
+    await page.fill('#initial_steps','12');
+    await page.fill('#initial_seed','235588422702935');
+    await page.click('#initialDefault');
+    await loc(".initial-scroll").evaluate(el=>{el.scrollTop=0});
+    await page.mouse.move(15,15);
+    if(process.env.UI_SHOTS)await page.screenshot({path:path.join(process.env.UI_SHOTS,'params.png')});
+    await page.click('#initialSave');
+    await page.reload();
+    await page.click("#coverEnter");
+    await loc(".project-card").first().click();
+    await open();
+    assert.equal(await page.inputValue("#initial_steps"),"17");
+    await page.click("#initialReset");
+    assert.equal(await page.inputValue("#initial_steps"),"30");
+    await page.click("#initialCancel");
+    await newNode("image",1040,360);
+    const nodes=(await snapshot()).nodes;
+    assert.deepEqual(nodes[0].presetParamsById,first.presetParamsById);
+    assert.equal(nodes[1].presetId,"moss-t2i");
+    assert.equal(nodes[1].presetParamsById["moss-t2i"].steps,17);
+    assert.equal(nodes[1].presetParamsById["qwen-image-21"].megapixels,1.75);
+    assert.equal(nodes[1].alternatePresetId,"minimax-h3-wenwu");
+    const port=await loc(".node .port-out").first().boundingBox();
+    await page.mouse.move(port.x+12,port.y+port.height/2);
+    await page.mouse.down();
+    await page.mouse.move(860,735,{steps:14});
+    await page.mouse.up();
+    await loc('.context-item[data-create="video"]').click();
+    const data=await snapshot();
+    const v=data.nodes.at(-1);
+    assert.equal(data.edges.length,1);
+    assert.equal(v.presetId,"minimax-h3-wenwu");
+    assert.equal(v.presetParamsById[v.presetId].steps,12);
+    assert.equal(v.presetParamsById[v.presetId].seed,235588422702935);
+    assert.equal(v.presetParamsById[v.presetId].clipName,clip);
+    await open();
+    await go('minimax-h3-wenwu');
+    await page.fill('#initial_steps','9');
+    await page.click("#initialSave");
+    await page.keyboard.press("Control+d");
+    const copies=(await snapshot()).nodes;
+    assert.equal(copies.length,4);
+    assert.equal(copies[3].presetParamsById[v.presetId].steps,12);
+    assert.deepEqual(errors,[]);
+    console.log("PASS model defaults, reload, reset/cancel, new node, link creation, H3 encoder and seed, copy isolation");
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

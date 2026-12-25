@@ -21,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import canvas_harness
 from canvas_transfer import TransferManager
 
 # Uploads have their own lifecycle. No generation request is retried here.
@@ -376,6 +377,7 @@ def ark_video_url(payload):
 
 
 class CanvasHandler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript"}
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=DIRECTORY, **kwargs)
 
@@ -388,7 +390,7 @@ class CanvasHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def is_local_api(self):
-        return getattr(self, "path", "").startswith(("/ark/", "/deepseek/", "/tela/", "/tela-control/", "/comfy/transfer/"))
+        return getattr(self, "path", "").startswith(("/ark/", "/deepseek/", "/_canvas/harness/", "/tela/", "/tela-control/", "/comfy/transfer/"))
 
     def log_request(self, code="-", size="-"):
         if not self.is_local_api():
@@ -514,7 +516,9 @@ class CanvasHandler(SimpleHTTPRequestHandler):
             browser_to_upstream.join(timeout=1)
 
     def do_POST(self):
-        if self.path.startswith("/comfy/transfer/"):
+        if self.path.startswith("/_canvas/harness/"):
+            self.harness_request()
+        elif self.path.startswith("/comfy/transfer/"):
             self.comfy_transfer()
         elif self.path.startswith("/ark/"):
             self.ark_proxy("POST")
@@ -779,6 +783,75 @@ class CanvasHandler(SimpleHTTPRequestHandler):
             if error.code:
                 details["code"] = error.code
             self.api_reply(error.status, {"error": details})
+
+    def harness_request(self):
+        self.close_connection = True
+        started = False
+
+        def packet(data):
+            line = ": waiting" if data is None else "data: " + json.dumps(data, ensure_ascii=False)
+            self.wfile.write((line + "\n\n").encode("utf-8"))
+            self.wfile.flush()
+
+        def emit(text):
+            if isinstance(text, dict):
+                for index, skill in enumerate(payload.get("skills", [])):
+                    if text.get("loaded") == f"canvas-{index+1}":
+                        packet({"canvas_skill": skill["name"]})
+                return
+            packet(None if text is None else {"choices": [{"delta": {"content": text}}]})
+
+        try:
+            if (not self.api_same_origin() or not self.headers.get("Origin")
+                    or self.headers.get("X-Canvas-Harness") != "1"):
+                raise ApiProxyError(403, "仅本机画布可使用 Harness。")
+            if self.path == "/_canvas/harness/status":
+                try:
+                    canvas_harness.runtime()
+                    ready = True
+                except ValueError:
+                    ready = False
+                self.api_reply(200, {"ready": ready, "version": canvas_harness.VERSION, "bundled": canvas_harness.BUNDLE.is_dir()})
+                return
+            if self.path != "/_canvas/harness/chat":
+                raise ApiProxyError(404, "找不到该 Harness 接口。")
+            auth = self.api_authorization("DeepSeek")
+            try:
+                payload = json.loads(self.api_read_body("DeepSeek Harness", 2 * 1024 * 1024))
+            except (ValueError, RecursionError):
+                raise ApiProxyError(400, "请检查对话内容。") from None
+            messages = payload.get("messages") if isinstance(payload, dict) else None
+            if not isinstance(messages, list) or len(messages) % 2 != 1:
+                raise ApiProxyError(400, "请填写要发送的消息。")
+            turns = []
+            for i, item in enumerate(messages):
+                role = "assistant" if i % 2 else "user"
+                if (not isinstance(item, dict) or item.get("role") != role
+                        or not isinstance(item.get("content"), str) or not item["content"].strip()):
+                    raise ApiProxyError(400, "Harness 仅支持文本，请用 Flash 处理含图对话。")
+                turns.append(dict(role=role, content=item["content"]))
+            payload["messages"] = turns
+            canvas_harness.options(payload)
+            canvas_harness.runtime()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            started = True
+            canvas_harness.run(payload, auth.split(" ", 1)[1], emit)
+            self.wfile.write(b"data: [DONE]\n\n")
+        except (ApiProxyError, ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
+            if isinstance(error, ConnectionError):
+                return
+            message = str(error) if isinstance(error, (ApiProxyError, ValueError)) else "本机 Harness 运行失败，请检查安装。"
+            result = {"error": {"message": message}}
+            if started:
+                try:
+                    packet(result)
+                except OSError:
+                    pass
+            else:
+                self.api_reply(getattr(error, "status", 400), result)
 
     def deepseek_chat(self):
         try:
