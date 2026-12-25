@@ -11,13 +11,16 @@ import socket
 import threading
 import time
 from urllib.parse import urlsplit
-from .pool_comfy import Comfy, validate, image_type, MODEL, MAX_REF, CHUNK, MAX_RESULT
+from .pool_comfy import Comfy, validate, media_type, MODEL, VIDEO, EXTRA, PACK, PRESETS, MAX_REF, CHUNK, MAX_RESULT
 from .server import atomic_write, json_bytes
-from .canvas_mcp import TOOLS
+from .canvas_mcp import TOOLS, VERSION
 
 PEER=r'[a-f0-9]{24}'
 LIMIT=1500000
 DONE={'completed','failed','cancelled','uncertain'}
+NAMES=dict(qwen='Qwen 2.1 生图',moss='MOSS 文生图',h3='H3 文武双全',inpaint='局部重绘',
+           remove='元素移除',outpaint='扩图',seedvr2='SeedVR2 图片放大',relayvsr='H3 视频超分')
+NAMES.update({k:v['name'] for k,v in EXTRA.items()})
 CONFIG=dict(automatic=True,enabled=False,routes='',limit=10,provider=False,allow='',address='',models='qwen,moss,h3',hours='0-24')
 
 
@@ -68,7 +71,7 @@ def remote(state,target,data):
 def models(text):
     values=list(dict.fromkeys(text.split(',')))
     if not values or any(k not in MODEL for k in values):
-        raise ValueError('模型可填 qwen,moss,h3')
+        raise ValueError('模型可填 '+','.join(MODEL))
     return values
 
 
@@ -127,6 +130,7 @@ class Pool:
         self.running=set()
         self.records={}
         self.cfg=dict(CONFIG)
+        self.uploads={}
         self.pending={}
         self.peers={}
         self.binding=''
@@ -309,6 +313,26 @@ class Pool:
                 and self.cfg.get('owner')==self.relay.state.get('id')
                 and any(t==target for t,_ in routes(self.cfg['routes']).values()))
 
+    def offered(self,caller=None):
+        enabled=models(self.cfg['models'])
+        if self.auto() and (not caller or caller in self.known()):
+            for family,extras in [('qwen',('inpaint','remove','outpaint','seedvr2')),('h3',('relayvsr',))]:
+                if family in enabled:
+                    enabled.extend(k for k in extras if k not in enabled)
+            for code,info in EXTRA.items():
+                if ('h3' if info['video'] else 'qwen') in enabled and code not in enabled:
+                    enabled.append(code)
+        return enabled
+
+    def defaults(self):
+        return getattr(self.relay.sharing,'device_defaults',(None,''))[0] or {}
+
+    def apply_seed(self,spec):
+        preset=json.loads(PRESETS.read_text('utf8'))['_params'][spec['model']]['id']
+        value=self.defaults().get('params',{}).get(preset,{}).get('seed')
+        if type(value)==int and 0<=value<2**53:
+            spec['seed']=value
+
     def table(self):
         table=routes(self.cfg['routes']) if self.cfg['enabled'] else {}
         if not self.auto():
@@ -316,7 +340,7 @@ class Pool:
         targets={t for t,_ in table.values()}
         local=address(self.relay.sharing.saved_base())
         if local not in targets:
-            table['本机' if '本机' not in table else '本机 (自动)']=(local,models(self.cfg['models']))
+            table['本机' if '本机' not in table else '本机 (自动)']=(local,self.offered())
         for peer,name in self.known().items():
             if peer in targets:
                 continue
@@ -360,28 +384,77 @@ class Pool:
             data={'error':'设备暂不可用'}
         send(conn,data)
 
+    def expire_input(self,key):
+        with self.lock:
+            if key not in self.uploads:
+                return
+            remain=120-(time.monotonic()-self.uploads[key][0])
+            if remain<=0:
+                del self.uploads[key]
+            else:
+                timer=threading.Timer(remain+1,self.expire_input,args=(key,))
+                timer.daemon=True
+                timer.start()
+
     def handle(self,caller,d):
         if not self.allowed(caller):
             raise ValueError('设备未授权')
         op=d['op']
+        if op=='parameters':
+            model=d.get('model')
+            if model not in self.offered(caller):
+                raise ValueError('未授权该工作流')
+            return Comfy(self.provider_base(caller)).parameters(model,self.defaults())
         if op=='load':
             self.check_time()
-            return dict(load=Comfy(self.provider_base(caller)).load(),models=models(self.cfg['models']),
+            return dict(load=Comfy(self.provider_base(caller)).load(),models=self.offered(caller),canvas=VERSION,defaults=bool(self.defaults()),
                         left=max(0,self.cfg['limit']-self.used()))
         if not re.fullmatch('[a-f0-9]{32}',d['id']):
             raise ValueError('任务编号无效')
         key=digest(caller+d['id'])[:32]
+        if op=='input':
+            self.check_time()
+            if self.used()>=self.cfg['limit'] or d.get('model') not in self.offered(caller):
+                raise ValueError('无可用额度')
+            part=base64.b64decode(d['data'],validate=True)
+            if not 0<len(part)<=900000:
+                raise ValueError('分片无效')
+            with self.lock:
+                now=time.monotonic()
+                self.uploads={k:v for k,v in self.uploads.items() if now-v[0]<120}
+                if d['offset']==0:
+                    self.uploads.pop(key,None)
+                    if len(self.uploads)>=2:
+                        raise ValueError('传输忙')
+                    self.uploads[key]=(now,bytearray())
+                    timer=threading.Timer(125,self.expire_input,args=(key,))
+                    timer.daemon=True
+                    timer.start()
+                buf=self.uploads.get(key,(0,None))[1]
+                if buf is None or len(buf)!=d['offset'] or len(buf)+len(part)>MAX_REF:
+                    raise ValueError('分片偏移错误')
+                buf.extend(part)
+                self.uploads[key]=(now,buf)
+                return dict(offset=len(buf))
         with self.lock:
             j=self.records.get(key)
             if j and j.get('caller')!=caller:
                 raise ValueError('拒绝访问')
             if op=='submit' and not j:
                 self.check_time()
+                if d.get('input_hash'):
+                    raw=self.uploads.get(key,(0,b''))[1]
+                    if not raw or hashlib.sha256(raw).hexdigest()!=d['input_hash']:
+                        raise ValueError('素材传输不完整')
+                    d['spec']['image']=base64.b64encode(raw).decode()
                 spec=validate(d['spec'])
-                if not self.allowed(caller) or spec['model'] not in models(self.cfg['models']) or self.used()>=self.cfg['limit']:
+                if d.get('inherit_seed') is True:
+                    self.apply_seed(spec)
+                if not self.allowed(caller) or spec['model'] not in self.offered(caller) or self.used()>=self.cfg['limit']:
                     raise ValueError('不接受此任务')
                 if any(v.get('caller') and v['state'] not in DONE for v in self.records.values()):
                     return dict(state='busy')
+                self.uploads.pop(key,None)
                 j=self.new(key,spec,'提供算力',caller=caller)
                 self.save()
                 self.launch(j)
@@ -414,6 +487,18 @@ class Pool:
         tool=next((t for t in TOOLS if t['name']==name),None)
         if not tool or not isinstance(args,dict) or set(args)-set(tool['inputSchema']['properties']):
             raise ValueError('工具或参数无效')
+        if name=='workflow_parameters':
+            if not isinstance(args.get('device'),str):
+                raise ValueError('请指定 list_devices 中的设备名')
+            model=args.get('model')
+            target,enabled=self.table().get(args['device'],(None,[]))
+            if not (self.cfg['enabled'] or self.auto()) or model not in enabled:
+                raise ValueError('请检查设备名称和工作流权限')
+            if re.fullmatch(PEER,target):
+                if not self.can_route(target) or not self.probe(target).get('canvas'):
+                    raise ValueError('此设备未提供参数查询，请更新远端画布至 2.4.12')
+                return remote(self.relay.state,target,dict(op='parameters',model=model))
+            return Comfy(target).parameters(model,self.defaults())
         if name=='list_devices':
             return self.devices()
         with self.lock:
@@ -445,18 +530,34 @@ class Pool:
             if existing:
                 return [self.public(j) for j in existing]
         args.setdefault('model','h3' if name=='generate_video' else 'qwen')
-        if name=='generate_image' and args['model'] not in ('qwen','moss'):
-            raise ValueError('图片仅支持 qwen 或 moss')
-        if 'reference' in args:
-            ref=args.pop('reference')
-            if not isinstance(ref,str) or not re.fullmatch(r'[\w .()-]{1,120}\.(png|jpg|jpeg)',ref,re.I):
-                raise ValueError('请提供参考素材内的图片文件名')
-            path=(self.refs/ref).resolve()
-            if path.parent!=self.refs.resolve() or not path.is_file() or path.stat().st_size>MAX_REF:
-                raise ValueError('参考图不存在或超过 1 MB')
-            buf=path.read_bytes()
-            image_type(buf)
-            args['image']=base64.b64encode(buf).decode()
+        if not isinstance(args['model'],str) or args['model'] not in MODEL or (name=='generate_video')!=(args['model'] in VIDEO):
+            raise ValueError('请按 list_devices 选择对应图片或视频工作流')
+        if args['model']=='outpaint' and isinstance(args.get('params'),dict):
+            args['params']=dict(args['params'])
+            for side in ('left','right','top','bottom'):
+                if side in args['params']:
+                    if side in args:
+                        raise ValueError('扩图边距重复')
+                    args[side]=args['params'].pop(side)
+        if 'references' in args or 'reference' in args:
+            multi='references' in args
+            if multi and ('reference' in args or args['model']!='h3'):
+                raise ValueError('多素材仅用于文武双全，请勿同时传入 reference')
+            refs=args.pop('references') if multi else [args.pop('reference')]
+            if not isinstance(refs,list) or not 1<=len(refs)<=15:
+                raise ValueError('素材数量无效')
+            packed=bytearray(PACK if args['model']=='h3' else b'')
+            for ref in refs:
+                if not isinstance(ref,str) or not re.fullmatch(r'[\w .()-]{1,120}\.(png|jpg|jpeg|mp4|wav|mp3)',ref,re.I):
+                    raise ValueError('请提供参考素材目录内的文件名')
+                path=(self.refs/ref).resolve()
+                if path.parent!=self.refs.resolve() or not path.is_file() or len(packed)+path.stat().st_size>MAX_REF:
+                    raise ValueError('素材不存在或合计超过64 MB')
+                buf=path.read_bytes()
+                if args['model']=='h3':
+                    packed.extend(len(buf).to_bytes(4,'big'))
+                packed.extend(buf)
+            args['image']=base64.b64encode(packed).decode()
         specs=[validate(args) for _ in range(count)]
         if self.used()+count>self.cfg['limit']:
             raise ValueError('超过今日任务限额')
@@ -465,7 +566,7 @@ class Pool:
         choices={k:v[0] for k,v in self.table().items() if (not device or device==k) and args['model'] in v[1]}
         if not choices:
             raise ValueError('没有授权此模型的设备')
-        jobs=[self.new(secrets.token_hex(16),s,device or '自动',request=request,choices=choices,owner=self.relay.state.get('id')) for s in specs]
+        jobs=[self.new(secrets.token_hex(16),s,device or '自动',request=request,choices=choices,inherit_seed='seed' not in args and 'seed' not in args.get('params',{}),owner=self.relay.state.get('id')) for s in specs]
         self.save()
         for j in jobs:
             self.launch(j)
@@ -488,6 +589,9 @@ class Pool:
                     row['remaining']=stat['left']
                     if not stat['left']:
                         row['status']='quota'
+                row['canvas']=stat.get('canvas','旧版')
+                row['device_defaults']=stat.get('defaults',False)
+                row['workflows']={k:(NAMES[k] if stat.get('canvas') or k!='h3' else '旧版 H3 固定参数，需更新画布') for k in row['models']}
             except Exception as exc:
                 row['status']=str(exc)[:80] if isinstance(exc,ValueError) else 'offline'
         threads=[]
@@ -507,7 +611,7 @@ class Pool:
             if not self.can_route(target):
                 raise ValueError('需重新授权')
             return remote(self.relay.state,target,dict(op='load'))
-        return dict(load=Comfy(target).load())
+        return dict(load=Comfy(target).load(),canvas=VERSION,defaults=bool(self.defaults()))
 
     def in_use(self,target):
         with self.lock:
@@ -521,7 +625,7 @@ class Pool:
 
     def candidates(self,j):
         if j.get('caller'):
-            if self.allowed(j['caller']) and j['model'] in models(self.cfg['models']):
+            if self.allowed(j['caller']) and j['model'] in self.offered(j['caller']):
                 return [('提供算力',self.provider_base(j['caller']))]
             return []
         if not (self.cfg['enabled'] or self.auto()):
@@ -535,6 +639,7 @@ class Pool:
         choices=self.candidates(j)
         if not choices:
             raise ValueError('授权已关闭或设备已移除')
+        incompatible=0
         for label,target in choices:
             if self.in_use(target):
                 continue
@@ -542,7 +647,10 @@ class Pool:
                 stat=self.probe(target)
             except Exception:
                 continue
-            if stat['load'] or not stat.get('left',1) or j['model'] not in stat.get('models',MODEL):
+            if j['model'] not in stat.get('models',MODEL) or (not stat.get('canvas') and (j['model']=='h3' or j['spec'].get('params'))):
+                incompatible+=1
+                continue
+            if stat['load'] or not stat.get('left',1):
                 continue
             with self.lock:
                 if j['state']!='waiting' or (label,target) not in self.candidates(j) or self.in_use(target):
@@ -551,18 +659,37 @@ class Pool:
                 self.cursor+=1
                 self.update(j,'submitting',device=label,target=target)
             spec=dict(j['spec'])
+            peer=bool(re.fullmatch(PEER,target))
+            packet=dict(op='submit',id=j['id'],spec=spec,inherit_seed=j.get('inherit_seed',False))
             if j['ref']:
-                spec['image']=base64.b64encode((self.dir/(j['id']+'.ref')).read_bytes()).decode()
-            if re.fullmatch(PEER,target):
-                row=remote(self.relay.state,target,dict(op='submit',id=j['id'],spec=spec))
+                raw=(self.dir/(j['id']+'.ref')).read_bytes()
+                if peer and len(raw)>900000:
+                    packet['input_hash']=hashlib.sha256(raw).hexdigest()
+                    for offset in range(0,len(raw),900000):
+                        part=raw[offset:offset+900000]
+                        ack=remote(self.relay.state,target,dict(op='input',model=j['model'],id=j['id'],
+                            offset=offset,data=base64.b64encode(part).decode()))
+                        if ack.get('offset')!=offset+len(part):
+                            raise ValueError('素材传输异常')
+                else:
+                    spec['image']=base64.b64encode(raw).decode()
+            if peer:
+                row=remote(self.relay.state,target,packet)
                 if row['state']=='busy':
                     self.update(j,'waiting',target=None)
                     continue
-                self.update(j,'running',peer=True)
+                self.update(j,'running',peer=True,seed=row.get('seed',j['seed']))
             else:
-                pid=Comfy(target).submit(spec,j['id'])
-                self.update(j,'running',pid=pid)
+                if j.get('inherit_seed'):
+                    self.apply_seed(spec)
+                client=Comfy(target)
+                client.defaults=self.defaults()
+                pid=client.submit(spec,j['id'])
+                self.update(j,'running',pid=pid,seed=spec['seed'])
             return
+
+        if incompatible==len(choices):
+            raise ValueError('所选设备未开放此工作流或为旧版，请更新提供端画布至 2.4.12 并检查授权')
 
     def fetch(self,j):
         self.results.mkdir(parents=True,exist_ok=True)
@@ -604,7 +731,7 @@ class Pool:
             raise ValueError('传输校验失败')
         ext=('.mp4' if head[4:8]==b'ftyp' else '.png' if head.startswith(b'\x89PNG\r\n\x1a\n') else
              '.jpg' if head.startswith(b'\xff\xd8\xff') else '.webp' if head[8:12]==b'WEBP' else '')
-        if not ext or (ext=='.mp4')!=(j['model']=='h3'):
+        if not ext or (ext=='.mp4')!=(j['model'] in VIDEO):
             raise ValueError('结果格式与工作流不符')
         dest=tmp.with_suffix(ext)
         tmp.replace(dest)

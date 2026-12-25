@@ -1,4 +1,16 @@
-# 无限画布 2.4.11
+# 无限画布 2.4.12
+
+MiaoBot 算力池支持 8 套内置 ComfyUI 工作流。调度端和提供端均需更新，重新连接 MiaoBot 的画布 MCP 后调用 list_devices 查看设备版本及授权入口。清单不保证 ComfyUI 已安装所需模型。用 workflow_parameters 查询指定设备的参数名、当前值和选项，在生成请求中用 params 进行单次覆盖，见 [算力池说明](docs/MiaoBot算力池-使用说明.md)。文武双全从执行端画布读取模板及初始参数，明确指定的参数优先。保留算力池独立输出名，不保存元数据，不主动清理全局显存。
+
+- generate_image 的 model 支持 qwen、moss、inpaint、remove、outpaint、seedvr2。编辑传 reference 文件名。局部重绘及移除需带遮罩的 PNG。扩图的 left、right、top、bottom 单位为像素。
+- generate_video 支持 h3 和 relayvsr。h3 用 references 按顺序传入最多 9 图、3 视频、3 音频。视频超分用 reference 指定 MP4。文件放在 list_devices 返回的参考素材目录，合计最多 64 MB，输出限 256 MB。
+- 同账号自动入池时 qwen 开放图片编辑和放大，h3 开放视频超分。跨账号授权及手动路由需列出具体模型。仅接收白名单参数，不接收任意 JSON 工作流。
+
+### 后续工作流接入
+
+Windows 打包时自动从 index.html 的内置 ComfyUI 预设生成算力池清单。开发时运行 `python packaging/windows/pool_presets.py` 同步源码清单。按现有格式声明独立 id、workflowJson、promptTargets 和带 node/input 的 params。标准单输出 SaveImage、SaveVideo 或 VHS_VideoCombine 可使用文本及一个 LoadImage 或 LoadVideo 输入。多素材、特殊开关、外部 API 和独立引擎需另行适配。更新两端后重新连接 MCP，手动授权列表需填入新模型 id。
+
+## 2.4.11
 
 共享网页及未安装 Harness 的电脑可以在「技能与记忆」启用提示词模式，发送时附带已选技能正文及启用的记忆。
 

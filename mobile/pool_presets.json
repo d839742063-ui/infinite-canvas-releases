@@ -1,4 +1,863 @@
 {
+  "_params": {
+    "qwen": {
+      "id": "qwen-image-21",
+      "schema": {
+        "aspectRatio": {
+          "label": "画面比例",
+          "type": "select",
+          "default": "9:16 (Portrait Widescreen)",
+          "options": [
+            "1:1 (Square)",
+            "2:3 (Portrait Photo)",
+            "3:2 (Photo)",
+            "3:4 (Portrait Standard)",
+            "4:3 (Standard)",
+            "9:16 (Portrait Widescreen)",
+            "16:9 (Widescreen)",
+            "21:9 (Ultrawide)"
+          ]
+        },
+        "megapixels": {
+          "label": "像素规模 MP",
+          "type": "number",
+          "min": 0.5,
+          "max": 4,
+          "step": 0.25,
+          "default": 1
+        },
+        "seed": {
+          "label": "随机种子（-1 随机）",
+          "type": "number",
+          "step": 1,
+          "default": -1,
+          "min": -1,
+          "max": 9007199254740991
+        }
+      },
+      "fields": {
+        "aspectRatio": [
+          "498",
+          "aspect_ratio"
+        ],
+        "megapixels": [
+          "498",
+          "megapixels"
+        ],
+        "seed": [
+          "490",
+          "seed"
+        ]
+      }
+    },
+    "moss": {
+      "id": "moss-t2i",
+      "schema": {
+        "aspectRatio": {
+          "label": "画面比例",
+          "type": "select",
+          "default": "16:9 (Widescreen)",
+          "options": [
+            "1:1 (Square)",
+            "2:3 (Portrait Photo)",
+            "3:2 (Photo)",
+            "3:4 (Portrait Standard)",
+            "4:3 (Standard)",
+            "9:16 (Portrait Widescreen)",
+            "16:9 (Widescreen)",
+            "21:9 (Ultrawide)"
+          ]
+        },
+        "megapixels": {
+          "label": "像素规模 MP",
+          "type": "number",
+          "min": 0.2,
+          "max": 4,
+          "step": 0.1,
+          "default": 2
+        },
+        "multiple": {
+          "label": "倍数取整",
+          "type": "number",
+          "min": 8,
+          "max": 128,
+          "step": 8,
+          "default": 16
+        },
+        "seed": {
+          "label": "随机种子（-1 随机）",
+          "type": "number",
+          "step": 1,
+          "default": -1,
+          "min": -1,
+          "max": 9007199254740991
+        },
+        "steps": {
+          "label": "采样步数",
+          "type": "number",
+          "min": 1,
+          "max": 100,
+          "step": 1,
+          "default": 30
+        },
+        "cfg": {
+          "label": "CFG",
+          "type": "number",
+          "min": 0,
+          "max": 20,
+          "step": 0.1,
+          "default": 3.5
+        },
+        "modelSwitchValue": {
+          "label": "模型（顶部快捷切换）",
+          "type": "select",
+          "default": "sft",
+          "options": [
+            "sft",
+            "base"
+          ]
+        }
+      },
+      "fields": {
+        "aspectRatio": [
+          "8",
+          "aspect_ratio"
+        ],
+        "megapixels": [
+          "8",
+          "megapixels"
+        ],
+        "multiple": [
+          "8",
+          "multiple"
+        ],
+        "seed": [
+          "13",
+          "seed"
+        ],
+        "steps": [
+          "13",
+          "steps"
+        ],
+        "cfg": [
+          "13",
+          "cfg"
+        ]
+      }
+    },
+    "h3": {
+      "id": "minimax-h3-wenwu",
+      "schema": {
+        "clipName": {
+          "label": "H3 文本编码器",
+          "type": "select",
+          "default": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+        },
+        "transitionStep": {
+          "label": "一采 过渡步数",
+          "type": "number",
+          "min": 1,
+          "max": 32,
+          "step": 1,
+          "default": 4
+        },
+        "lowresScale": {
+          "label": "一采 低分辨率尺寸系数",
+          "type": "number",
+          "min": 0.25,
+          "max": 1,
+          "step": 0.05,
+          "default": 0.4
+        },
+        "cfg": {
+          "label": "一采 CFG",
+          "type": "number",
+          "min": 0,
+          "max": 10,
+          "step": 0.1,
+          "default": 1
+        },
+        "steps": {
+          "label": "二采 步数",
+          "type": "number",
+          "min": 1,
+          "max": 64,
+          "step": 1,
+          "default": 8
+        },
+        "scheduler": {
+          "label": "二采 调度器",
+          "type": "select",
+          "default": "beta",
+          "options": [
+            "simple",
+            "sgm_uniform",
+            "karras",
+            "exponential",
+            "ddim_uniform",
+            "beta",
+            "normal",
+            "linear_quadratic",
+            "kl_optimal"
+          ]
+        },
+        "aspectRatio": {
+          "label": "二采 画面比例",
+          "type": "select",
+          "default": "16:9 (Widescreen)",
+          "options": [
+            "1:1 (Square)",
+            "2:3 (Portrait Photo)",
+            "3:2 (Photo)",
+            "3:4 (Portrait Standard)",
+            "4:3 (Standard)",
+            "9:16 (Portrait Widescreen)",
+            "16:9 (Widescreen)",
+            "21:9 (Ultrawide)"
+          ]
+        },
+        "megapixels": {
+          "label": "二采 像素规模 MP",
+          "type": "number",
+          "min": 0.1,
+          "max": 4,
+          "step": 0.1,
+          "default": 1.5
+        },
+        "multiple": {
+          "label": "二采 整除数",
+          "type": "number",
+          "min": 8,
+          "max": 128,
+          "step": 8,
+          "default": 32
+        },
+        "duration": {
+          "label": "视频时长（秒）",
+          "type": "number",
+          "min": 1,
+          "max": 15,
+          "step": 1,
+          "default": 10
+        },
+        "chunks": {
+          "label": "降显存 chunks（爆显存调4/8）",
+          "type": "number",
+          "min": 1,
+          "max": 16,
+          "step": 1,
+          "default": 2
+        },
+        "seqThreshold": {
+          "label": "降显存 seq_threshold（爆显存调2048）",
+          "type": "number",
+          "min": 512,
+          "max": 16384,
+          "step": 512,
+          "default": 4096
+        },
+        "combatSpeed": {
+          "label": "武打调速（默认关闭）",
+          "type": "select",
+          "default": "off",
+          "options": [
+            "off",
+            "on"
+          ]
+        },
+        "speedValue": {
+          "label": "速度滑块值（-10~+10，默认3）",
+          "type": "number",
+          "min": -10,
+          "max": 10,
+          "step": 1,
+          "default": 3
+        },
+        "previewFps": {
+          "label": "一采预览 FPS",
+          "type": "number",
+          "min": 1,
+          "max": 60,
+          "step": 1,
+          "default": 12
+        },
+        "previewFrames": {
+          "label": "一采预览帧数",
+          "type": "number",
+          "min": 1,
+          "max": 1024,
+          "step": 1,
+          "default": 16
+        },
+        "previewRes": {
+          "label": "一采预览最大分辨率",
+          "type": "number",
+          "min": 256,
+          "max": 2048,
+          "step": 64,
+          "default": 1024
+        },
+        "suppressPreview": {
+          "label": "关闭默认预览",
+          "type": "select",
+          "default": "true",
+          "options": [
+            "true",
+            "false"
+          ]
+        },
+        "seed": {
+          "label": "随机种子（-1 每次随机）",
+          "type": "number",
+          "min": -1,
+          "max": 1125899906842624,
+          "step": 1,
+          "default": -1
+        }
+      },
+      "fields": {
+        "clipName": [
+          "38",
+          "clip_name"
+        ],
+        "transitionStep": [
+          "397",
+          "transition_step"
+        ],
+        "lowresScale": [
+          "397",
+          "lowres_scale"
+        ],
+        "cfg": [
+          "397",
+          "cfg"
+        ],
+        "steps": [
+          "261",
+          "steps"
+        ],
+        "scheduler": [
+          "261",
+          "scheduler"
+        ],
+        "aspectRatio": [
+          "252",
+          "aspect_ratio"
+        ],
+        "megapixels": [
+          "252",
+          "megapixels"
+        ],
+        "multiple": [
+          "252",
+          "multiple"
+        ],
+        "duration": [
+          "259",
+          "value"
+        ],
+        "chunks": [
+          "401",
+          "chunks"
+        ],
+        "seqThreshold": [
+          "401",
+          "seq_threshold"
+        ],
+        "speedValue": [
+          "366",
+          "值"
+        ],
+        "previewFps": [
+          "329",
+          "preview_fps"
+        ],
+        "previewFrames": [
+          "329",
+          "preview_frames"
+        ],
+        "previewRes": [
+          "329",
+          "max_resolution"
+        ],
+        "suppressPreview": [
+          "329",
+          "suppress_default_preview"
+        ],
+        "seed": [
+          "397",
+          "seed"
+        ]
+      }
+    },
+    "inpaint": {
+      "id": "qwen-inpaint-21",
+      "schema": {
+        "maskFill": {
+          "label": "遮罩填充",
+          "type": "select",
+          "default": "true",
+          "options": [
+            "false",
+            "true"
+          ]
+        },
+        "expandTop": {
+          "label": "扩展系数 上",
+          "type": "number",
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "default": 1.3
+        },
+        "expandBottom": {
+          "label": "扩展系数 下",
+          "type": "number",
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "default": 1.4
+        },
+        "expandLeft": {
+          "label": "扩展系数 左",
+          "type": "number",
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "default": 1.4
+        },
+        "expandRight": {
+          "label": "扩展系数 右",
+          "type": "number",
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "default": 1.4
+        },
+        "outSize": {
+          "label": "输出尺寸",
+          "type": "select",
+          "default": "原像素",
+          "options": [
+            "原像素",
+            "原像素1：1",
+            "自定义宽高"
+          ]
+        },
+        "customW": {
+          "label": "自定义宽",
+          "type": "number",
+          "min": 0,
+          "max": 8192,
+          "step": 32,
+          "default": 1024
+        },
+        "customH": {
+          "label": "自定义高",
+          "type": "number",
+          "min": 0,
+          "max": 8192,
+          "step": 32,
+          "default": 1024
+        },
+        "roundMul": {
+          "label": "倍数取整",
+          "type": "number",
+          "min": 0,
+          "max": 256,
+          "step": 8,
+          "default": 0
+        },
+        "maskExpandPct": {
+          "label": "遮罩扩展百分比",
+          "type": "number",
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "default": 4
+        },
+        "maskFeatherPct": {
+          "label": "遮罩羽化百分比",
+          "type": "number",
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "default": 5
+        },
+        "colorRestore": {
+          "label": "颜色还原强度",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "default": 1
+        },
+        "seed": {
+          "label": "随机种子（-1 随机）",
+          "type": "number",
+          "step": 1,
+          "default": -1,
+          "min": -1,
+          "max": 9007199254740991
+        }
+      },
+      "fields": {
+        "maskFill": [
+          "249",
+          "遮罩填充"
+        ],
+        "expandTop": [
+          "249",
+          "扩展系数上"
+        ],
+        "expandBottom": [
+          "249",
+          "扩展系数下"
+        ],
+        "expandLeft": [
+          "249",
+          "扩展系数左"
+        ],
+        "expandRight": [
+          "249",
+          "扩展系数右"
+        ],
+        "outSize": [
+          "249",
+          "输出尺寸"
+        ],
+        "customW": [
+          "249",
+          "自定义宽"
+        ],
+        "customH": [
+          "249",
+          "自定义高"
+        ],
+        "roundMul": [
+          "249",
+          "倍数取整"
+        ],
+        "maskExpandPct": [
+          "252",
+          "遮罩扩展百分比"
+        ],
+        "maskFeatherPct": [
+          "252",
+          "遮罩羽化百分比"
+        ],
+        "colorRestore": [
+          "252",
+          "颜色还原强度"
+        ],
+        "seed": [
+          "388",
+          "seed"
+        ]
+      }
+    },
+    "remove": {
+      "id": "qwen-remove-21",
+      "schema": {
+        "maskFill": {
+          "label": "遮罩填充",
+          "type": "select",
+          "default": "true",
+          "options": [
+            "false",
+            "true"
+          ]
+        },
+        "expandTop": {
+          "label": "扩展系数 上",
+          "type": "number",
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "default": 1.3
+        },
+        "expandBottom": {
+          "label": "扩展系数 下",
+          "type": "number",
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "default": 1.4
+        },
+        "expandLeft": {
+          "label": "扩展系数 左",
+          "type": "number",
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "default": 1.4
+        },
+        "expandRight": {
+          "label": "扩展系数 右",
+          "type": "number",
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "default": 1.4
+        },
+        "mergeOpacity": {
+          "label": "绿色标记透明度",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "step": 0.05,
+          "default": 0.4
+        },
+        "mergeExpand": {
+          "label": "绿色标记扩展",
+          "type": "number",
+          "min": 0,
+          "max": 64,
+          "step": 1,
+          "default": 0
+        },
+        "mergeBlur": {
+          "label": "绿色标记模糊半径",
+          "type": "number",
+          "min": 0,
+          "max": 64,
+          "step": 1,
+          "default": 0
+        },
+        "maskExpandPct": {
+          "label": "遮罩扩展百分比",
+          "type": "number",
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "default": 4
+        },
+        "maskFeatherPct": {
+          "label": "遮罩羽化百分比",
+          "type": "number",
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "default": 5
+        },
+        "colorRestore": {
+          "label": "颜色还原强度",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "default": 1
+        },
+        "maxSize": {
+          "label": "最大采样尺寸（长边）",
+          "type": "number",
+          "min": 512,
+          "max": 4096,
+          "step": 64,
+          "default": 2048
+        },
+        "seed": {
+          "label": "随机种子（-1 随机）",
+          "type": "number",
+          "step": 1,
+          "default": -1,
+          "min": -1,
+          "max": 9007199254740991
+        }
+      },
+      "fields": {
+        "maskFill": [
+          "201",
+          "遮罩填充"
+        ],
+        "expandTop": [
+          "201",
+          "扩展系数上"
+        ],
+        "expandBottom": [
+          "201",
+          "扩展系数下"
+        ],
+        "expandLeft": [
+          "201",
+          "扩展系数左"
+        ],
+        "expandRight": [
+          "201",
+          "扩展系数右"
+        ],
+        "mergeOpacity": [
+          "204",
+          "透明度"
+        ],
+        "mergeExpand": [
+          "204",
+          "遮罩扩展"
+        ],
+        "mergeBlur": [
+          "204",
+          "模糊半径"
+        ],
+        "maskExpandPct": [
+          "212",
+          "遮罩扩展百分比"
+        ],
+        "maskFeatherPct": [
+          "212",
+          "遮罩羽化百分比"
+        ],
+        "colorRestore": [
+          "212",
+          "颜色还原强度"
+        ],
+        "maxSize": [
+          "288",
+          "值"
+        ],
+        "seed": [
+          "373",
+          "seed"
+        ]
+      }
+    },
+    "outpaint": {
+      "id": "qwen-outpaint-21",
+      "schema": {
+        "outpaintMax": {
+          "label": "最大输出长边（px）",
+          "type": "number",
+          "min": 0,
+          "max": 8192,
+          "step": 128,
+          "default": 5120
+        },
+        "outpaintMultiple": {
+          "label": "输出尺寸整除数",
+          "type": "select",
+          "default": "0",
+          "options": [
+            "0",
+            "8",
+            "16",
+            "32",
+            "64"
+          ]
+        },
+        "outpaintSamplingMax": {
+          "label": "最大采样长边（px）",
+          "type": "number",
+          "min": 1024,
+          "max": 3840,
+          "step": 1,
+          "default": 2048
+        },
+        "seed": {
+          "label": "随机种子",
+          "type": "number",
+          "min": -1,
+          "max": 1125899906842624,
+          "step": 1,
+          "default": -1
+        }
+      },
+      "fields": {
+        "seed": [
+          "357",
+          "seed"
+        ]
+      }
+    },
+    "seedvr2": {
+      "id": "seedvr2-upscale",
+      "schema": {
+        "multiplier": {
+          "label": "放大倍数",
+          "type": "number",
+          "min": 1,
+          "max": 8,
+          "step": 0.25,
+          "default": 2
+        },
+        "scaleMethod": {
+          "label": "缩放方法",
+          "type": "select",
+          "default": "lanczos",
+          "options": [
+            "nearest-exact",
+            "bilinear",
+            "area",
+            "bicubic",
+            "lanczos"
+          ]
+        },
+        "seed": {
+          "label": "随机种子",
+          "type": "number",
+          "step": 1,
+          "default": 9527,
+          "min": -1,
+          "max": 9007199254740991
+        },
+        "steps": {
+          "label": "放大步数",
+          "type": "number",
+          "min": 1,
+          "max": 100,
+          "step": 1,
+          "default": 1
+        },
+        "cfg": {
+          "label": "CFG",
+          "type": "number",
+          "min": 0,
+          "max": 20,
+          "step": 0.1,
+          "default": 1
+        }
+      },
+      "fields": {
+        "multiplier": [
+          "60",
+          "resize_type.multiplier"
+        ],
+        "scaleMethod": [
+          "60",
+          "scale_method"
+        ],
+        "seed": [
+          "58",
+          "seed"
+        ],
+        "steps": [
+          "58",
+          "steps"
+        ],
+        "cfg": [
+          "58",
+          "cfg"
+        ]
+      }
+    },
+    "relayvsr": {
+      "id": "h3-relayvsr",
+      "schema": {
+        "relayDetail": {
+          "label": "超分细节",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "step": 0.01,
+          "default": 1
+        }
+      },
+      "fields": {
+        "relayDetail": [
+          "104",
+          "detail"
+        ]
+      }
+    }
+  },
   "qwen": {
     "479": {
       "class_type": "SaveImage",
@@ -164,6 +1023,26 @@
       }
     }
   },
+  "_base": {
+    "98": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "moss_image_base_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "99": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "model": [
+          "98",
+          0
+        ],
+        "lora_name": "KOOK-MOSS-Base-观澜.safetensors",
+        "strength_model": 1
+      }
+    }
+  },
   "moss": {
     "49": {
       "class_type": "SaveImage",
@@ -303,391 +1182,1161 @@
       }
     }
   },
-  "h3": {
-    "364": {
-      "class_type": "VHS_VideoCombine",
+  "inpaint": {
+    "370": {
+      "class_type": "SaveImage",
       "inputs": {
-        "images": [
-          "253",
-          0
-        ],
-        "audio": [
-          "254",
-          0
-        ],
-        "frame_rate": 24,
-        "loop_count": 0,
         "filename_prefix": "CanvasPool",
-        "format": "video/h264-mp4",
-        "pix_fmt": "yuv420p",
-        "crf": 19,
-        "save_metadata": false,
-        "trim_to_audio": false,
-        "pingpong": false,
-        "save_output": true
-      }
-    },
-    "253": {
-      "class_type": "VAEDecode",
-      "inputs": {
-        "samples": [
-          "397",
-          0
-        ],
-        "vae": [
-          "36",
-          0
-        ]
-      }
-    },
-    "397": {
-      "class_type": "SelfLiftH3Sampler",
-      "inputs": {
-        "model": [
-          "329",
-          0
-        ],
-        "positive": [
-          "1001",
-          0
-        ],
-        "negative": [
-          "328",
-          0
-        ],
-        "vae": [
-          "36",
-          0
-        ],
-        "latent_image": [
-          "265",
-          1
-        ],
-        "sampler": [
-          "255",
-          0
-        ],
-        "sigmas": [
-          "261",
-          0
-        ],
-        "seed": 235588422702935,
-        "cfg": 1,
-        "transition_step": 4,
-        "lowres_scale": 0.4,
-        "rho": 0,
-        "w_min": 0.5,
-        "w_max": 1,
-        "upscaler_model": "h3_upscaler_lms_v0.1.safetensors",
-        "highres_tiling": true,
-        "upscaler_unload": true
-      }
-    },
-    "329": {
-      "class_type": "ModelPreviewOverrideKJ",
-      "inputs": {
-        "model": [
-          "401",
-          0
-        ],
-        "vae": [
-          "36",
-          0
-        ],
-        "max_resolution": 1024,
-        "jpeg_quality": 80,
-        "suppress_default_preview": true,
-        "preview_frames": 16,
-        "preview_fps": 12,
-        "tiny_vae": "taeh3.safetensors",
-        "audio_vae": null
-      }
-    },
-    "401": {
-      "class_type": "MiniMaxChunkFeedForward",
-      "inputs": {
-        "model": [
-          "333",
-          0
-        ],
-        "chunks": 2,
-        "seq_threshold": 4096
-      }
-    },
-    "333": {
-      "class_type": "MiniMaxH3SigmaShift",
-      "inputs": {
-        "model": [
-          "332",
-          0
-        ],
-        "shift_video": 12,
-        "shift_audio": 3.0000000000000004
-      }
-    },
-    "332": {
-      "class_type": "BlockSparseAttention",
-      "inputs": {
-        "model": [
-          "331",
-          0
-        ],
-        "selection": "sol-attn",
-        "selection.tau": 1.3,
-        "start_percent": 0.2,
-        "end_percent": 1,
-        "dense_blocks": "",
-        "min_tokens": 12288,
-        "extra_tokens": 256,
-        "sink_conditioning": "exact_kv_and_rows",
-        "verbose": true
-      }
-    },
-    "331": {
-      "class_type": "ModelAttentionBackend",
-      "inputs": {
-        "model": [
-          "345",
-          0
-        ],
-        "attention": "comfy kitchen attention"
-      }
-    },
-    "345": {
-      "class_type": "LoraLoaderModelOnly",
-      "inputs": {
-        "model": [
-          "344",
-          0
-        ],
-        "lora_name": "H3_Fight_Flow_V1.safetensors",
-        "strength_model": 0.3500000000000001
-      }
-    },
-    "344": {
-      "class_type": "LoraLoaderModelOnly",
-      "inputs": {
-        "model": [
-          "342",
-          0
-        ],
-        "lora_name": "Motion_Repair_V2.safetensors",
-        "strength_model": 0.3500000000000001
-      }
-    },
-    "342": {
-      "class_type": "LoraLoaderModelOnly",
-      "inputs": {
-        "model": [
-          "400",
-          0
-        ],
-        "lora_name": "H3_Combat_V2.safetensors",
-        "strength_model": 0.6500000000000001
-      }
-    },
-    "400": {
-      "class_type": "LoraLoaderModelOnly",
-      "inputs": {
-        "model": [
-          "53",
-          0
-        ],
-        "lora_name": "MysticXXX_MMH3-V1.safetensors",
-        "strength_model": 0.45000000000000007
-      }
-    },
-    "53": {
-      "class_type": "LoraLoaderModelOnly",
-      "inputs": {
-        "model": [
-          "192",
-          0
-        ],
-        "lora_name": "minimax_h3_dmad_full_dareties_v4_step600_comfy_fro.safetensors",
-        "strength_model": 0.8000000000000002
-      }
-    },
-    "192": {
-      "class_type": "UNETLoader",
-      "inputs": {
-        "unet_name": "minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors",
-        "weight_dtype": "default"
-      }
-    },
-    "36": {
-      "class_type": "VAELoader",
-      "inputs": {
-        "vae_name": "minimax_h3_video_vae_int8_convrot.safetensors"
-      }
-    },
-    "1001": {
-      "class_type": "MiniMaxH3SemanticBridgeApplyT8",
-      "inputs": {
-        "conditioning": [
-          "265",
-          0
-        ],
-        "semantic_bridge": [
-          "1000",
-          0
-        ]
-      }
-    },
-    "265": {
-      "class_type": "MiniMaxH3ReferenceToVideo",
-      "inputs": {
-        "clip": [
-          "38",
-          0
-        ],
-        "vae": [
-          "36",
-          0
-        ],
-        "audio_vae": [
-          "37",
-          0
-        ],
-        "ref_images.ref_image_0": [
-          "51",
-          0
-        ],
-        "prompt": [
-          "1002",
-          0
-        ],
-        "width": [
+        "images": [
           "252",
           0
-        ],
-        "height": [
-          "252",
-          1
-        ],
-        "length": [
-          "250",
-          1
-        ],
-        "ref_image_size": "max",
-        "ref_images": 1344,
-        "ref_videos": 768,
-        "ref_video_audios": 124,
-        "ref_audios": "max"
-      }
-    },
-    "38": {
-      "class_type": "CLIPLoader",
-      "inputs": {
-        "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-        "type": "minimax",
-        "device": "default"
-      }
-    },
-    "37": {
-      "class_type": "VAELoader",
-      "inputs": {
-        "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
-      }
-    },
-    "51": {
-      "class_type": "LoadImage",
-      "inputs": {
-        "image": "",
-        "upload": "image"
-      }
-    },
-    "1002": {
-      "class_type": "StringConcatenate",
-      "inputs": {
-        "string_b": [
-          "263",
-          0
-        ],
-        "string_a": "BUNNY,bunny_crisp_motion",
-        "delimiter": "\n"
-      }
-    },
-    "263": {
-      "class_type": "Text",
-      "inputs": {
-        "text": ""
+        ]
       }
     },
     "252": {
-      "class_type": "ResolutionSelector",
+      "class_type": "GH_CropRestore",
       "inputs": {
-        "aspect_ratio": "16:9 (Widescreen)",
-        "megapixels": 1.5,
-        "multiple": 32
-      }
-    },
-    "250": {
-      "class_type": "ComfyMathExpression",
-      "inputs": {
-        "values.a": [
-          "259",
+        "遮罩扩展百分比": 4,
+        "遮罩羽化百分比": 5,
+        "颜色还原强度": 1,
+        "接缝": [
+          "249",
           0
         ],
-        "expression": "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17"
-      }
-    },
-    "259": {
-      "class_type": "PrimitiveFloat",
-      "inputs": {
-        "value": 10
-      }
-    },
-    "1000": {
-      "class_type": "MiniMaxH3SemanticBridgeConfigT8",
-      "inputs": {
-        "model_name": "BUNNY_H3_ActionLogic_Bridge_V1_T8_Compat.safetensors",
-        "enabled": true,
-        "alpha": 0.1,
-        "magnitude_match": "per_token",
-        "token_scope": "all_tokens",
-        "device": "auto",
-        "chunk_tokens": 256
-      }
-    },
-    "328": {
-      "class_type": "ConditioningZeroOut",
-      "inputs": {
-        "conditioning": [
-          "265",
+        "裁剪图像": [
+          "256",
           0
         ]
       }
     },
+    "249": {
+      "class_type": "GH_MaskCropV2",
+      "inputs": {
+        "遮罩填充": true,
+        "扩展系数上": 1.3,
+        "扩展系数下": 1.4,
+        "扩展系数左": 1.4,
+        "扩展系数右": 1.4,
+        "输出尺寸": "原像素",
+        "自定义宽": 1024,
+        "自定义高": 1024,
+        "倍数取整": 0,
+        "图像": [
+          "369",
+          0
+        ],
+        "遮罩": [
+          "369",
+          1
+        ]
+      }
+    },
+    "369": {
+      "class_type": "LoadImageGoohai",
+      "inputs": {
+        "image": "",
+        "保留透明通道": false,
+        "crop": ""
+      }
+    },
+    "256": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "274",
+          0
+        ],
+        "vae": [
+          "361",
+          0
+        ]
+      }
+    },
+    "274": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "364",
+          0
+        ],
+        "guider": [
+          "275",
+          0
+        ],
+        "sampler": [
+          "367",
+          0
+        ],
+        "sigmas": [
+          "365",
+          0
+        ],
+        "latent_image": [
+          "255",
+          2
+        ]
+      }
+    },
+    "364": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": [
+          "388",
+          0
+        ]
+      }
+    },
+    "388": {
+      "class_type": "Seed (rgthree)",
+      "inputs": {
+        "seed": -1
+      }
+    },
+    "275": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "258",
+          0
+        ],
+        "conditioning": [
+          "255",
+          0
+        ]
+      }
+    },
+    "258": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "Qwen2.1 一致性无偏移_GH_V1.0.safetensors",
+        "strength_model": 0.48,
+        "model": [
+          "363",
+          0
+        ]
+      }
+    },
+    "363": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "qwen_image_2.1_turbo_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
     "255": {
+      "class_type": "TextEncodeQwenImage21GH",
+      "inputs": {
+        "prompt": "",
+        "negative_prompt": "",
+        "latent_width": [
+          "250",
+          1
+        ],
+        "latent_height": [
+          "250",
+          2
+        ],
+        "mode": "填充",
+        "ref_image_size": "自动",
+        "clip": [
+          "362",
+          0
+        ],
+        "vae": [
+          "361",
+          0
+        ],
+        "image_01": [
+          "250",
+          0
+        ]
+      }
+    },
+    "250": {
+      "class_type": "图像缩放V2_孤海",
+      "inputs": {
+        "宽度": [
+          "380",
+          0
+        ],
+        "高度": [
+          "380",
+          1
+        ],
+        "缩放方法": "自定义宽高",
+        "将边缩放到": 1024,
+        "缩放插值": "Lanczos",
+        "缩放模式": "拉伸",
+        "固定方向": "居中",
+        "执行条件": "总是",
+        "填充颜色": "#364254",
+        "整除数": 0,
+        "图像": [
+          "249",
+          1
+        ],
+        "遮罩": [
+          "249",
+          2
+        ]
+      }
+    },
+    "380": {
+      "class_type": "GetImageSize",
+      "inputs": {
+        "image": [
+          "247",
+          0
+        ]
+      }
+    },
+    "247": {
+      "class_type": "图像缩放范围孤海",
+      "inputs": {
+        "限制模式": "长边",
+        "最小尺寸": 768,
+        "最大尺寸": [
+          "368",
+          0
+        ],
+        "整除数": 32,
+        "图像": [
+          "249",
+          1
+        ]
+      }
+    },
+    "368": {
+      "class_type": "GoohaiUniversalSlider",
+      "inputs": {
+        "值": 2048,
+        "output_type": "int",
+        "ghs_dom": "2048"
+      }
+    },
+    "362": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      }
+    },
+    "361": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      }
+    },
+    "367": {
       "class_type": "KSamplerSelect",
       "inputs": {
         "sampler_name": "euler"
       }
     },
-    "261": {
-      "class_type": "BasicScheduler",
+    "365": {
+      "class_type": "ManualSigmas",
       "inputs": {
-        "model": [
-          "329",
+        "sigmas": "1.0, 0.978453, 0.954180, 0.926626, 0.895080, 0.845148, 0.704534, 0.414568, 0.150000, 0"
+      }
+    }
+  },
+  "remove": {
+    "38": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "CanvasPool",
+        "images": [
+          "212",
           0
-        ],
-        "scheduler": "beta",
-        "steps": 8,
-        "denoise": 1
+        ]
       }
     },
-    "254": {
-      "class_type": "VAEDecodeAudio",
+    "212": {
+      "class_type": "GH_CropRestore",
+      "inputs": {
+        "遮罩扩展百分比": 4,
+        "遮罩羽化百分比": 5,
+        "颜色还原强度": 1,
+        "接缝": [
+          "201",
+          0
+        ],
+        "裁剪图像": [
+          "272",
+          0
+        ]
+      }
+    },
+    "201": {
+      "class_type": "GH_MaskCropV2",
+      "inputs": {
+        "遮罩填充": true,
+        "扩展系数上": 1.3,
+        "扩展系数下": 1.4,
+        "扩展系数左": 1.4,
+        "扩展系数右": 1.4,
+        "输出尺寸": "原像素",
+        "自定义宽": 1024,
+        "自定义高": 1024,
+        "倍数取整": 0,
+        "图像": [
+          "193",
+          0
+        ],
+        "遮罩": [
+          "193",
+          1
+        ]
+      }
+    },
+    "193": {
+      "class_type": "LoadImageGoohai",
+      "inputs": {
+        "image": "",
+        "保留透明通道": false,
+        "crop": ""
+      }
+    },
+    "272": {
+      "class_type": "VAEDecode",
       "inputs": {
         "samples": [
-          "397",
+          "270",
           0
         ],
         "vae": [
-          "37",
+          "10",
           0
         ]
+      }
+    },
+    "270": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "267",
+          0
+        ],
+        "guider": [
+          "269",
+          0
+        ],
+        "sampler": [
+          "268",
+          0
+        ],
+        "sigmas": [
+          "366",
+          0
+        ],
+        "latent_image": [
+          "118",
+          2
+        ]
+      }
+    },
+    "267": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": [
+          "373",
+          0
+        ]
+      }
+    },
+    "373": {
+      "class_type": "Seed (rgthree)",
+      "inputs": {
+        "seed": -1
+      }
+    },
+    "269": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "217",
+          0
+        ],
+        "conditioning": [
+          "118",
+          0
+        ]
+      }
+    },
+    "217": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "Qwen2.1_万物移除Remove_GH.safetensors",
+        "strength_model": 1,
+        "model": [
+          "8",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "qwen_image_2.1_turbo_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "118": {
+      "class_type": "TextEncodeQwenImage21GH",
+      "inputs": {
+        "prompt": "移除图像中的绿色区域",
+        "negative_prompt": "",
+        "latent_width": [
+          "209",
+          1
+        ],
+        "latent_height": [
+          "209",
+          2
+        ],
+        "mode": "填充",
+        "ref_image_size": "自动",
+        "clip": [
+          "9",
+          0
+        ],
+        "vae": [
+          "10",
+          0
+        ],
+        "image_01": [
+          "209",
+          0
+        ]
+      }
+    },
+    "209": {
+      "class_type": "图像缩放V2_孤海",
+      "inputs": {
+        "宽度": [
+          "374",
+          0
+        ],
+        "高度": [
+          "374",
+          1
+        ],
+        "缩放方法": "自定义宽高",
+        "将边缩放到": 1024,
+        "缩放插值": "Lanczos",
+        "缩放模式": "拉伸",
+        "固定方向": "居中",
+        "执行条件": "总是",
+        "填充颜色": "#364254",
+        "整除数": 0,
+        "图像": [
+          "204",
+          0
+        ],
+        "遮罩": [
+          "201",
+          2
+        ]
+      }
+    },
+    "374": {
+      "class_type": "GetImageSize",
+      "inputs": {
+        "image": [
+          "207",
+          0
+        ]
+      }
+    },
+    "207": {
+      "class_type": "图像缩放范围孤海",
+      "inputs": {
+        "限制模式": "长边",
+        "最小尺寸": 768,
+        "最大尺寸": [
+          "288",
+          0
+        ],
+        "整除数": 32,
+        "图像": [
+          "204",
+          0
+        ]
+      }
+    },
+    "288": {
+      "class_type": "GoohaiUniversalSlider",
+      "inputs": {
+        "值": 2048,
+        "output_type": "int",
+        "ghs_dom": "2048"
+      }
+    },
+    "204": {
+      "class_type": "GulfSeaImageMergeMask",
+      "inputs": {
+        "透明度": 0.4,
+        "遮罩扩展": 0,
+        "模糊半径": 0,
+        "匹配图像大小": true,
+        "背景图": [
+          "201",
+          1
+        ],
+        "覆盖图": [
+          "205",
+          0
+        ],
+        "遮罩": [
+          "201",
+          2
+        ]
+      }
+    },
+    "205": {
+      "class_type": "LayerUtility: ColorImage",
+      "inputs": {
+        "width": 512,
+        "height": 512,
+        "color": "#00ff00"
+      }
+    },
+    "9": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      }
+    },
+    "10": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      }
+    },
+    "268": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "366": {
+      "class_type": "ManualSigmas",
+      "inputs": {
+        "sigmas": "1.0, 0.978453, 0.954180, 0.926626, 0.895080, 0.845148, 0.704534, 0.414568, 0.150000, 0"
+      }
+    }
+  },
+  "outpaint": {
+    "331": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "CanvasPool",
+        "images": [
+          "336",
+          0
+        ]
+      }
+    },
+    "336": {
+      "class_type": "GH_CropRestore",
+      "inputs": {
+        "遮罩扩展百分比": 3,
+        "遮罩羽化百分比": 3,
+        "颜色还原强度": 1,
+        "接缝": [
+          "348",
+          0
+        ],
+        "裁剪图像": [
+          "347",
+          0
+        ]
+      }
+    },
+    "348": {
+      "class_type": "GH_MaskCropV2",
+      "inputs": {
+        "遮罩填充": false,
+        "扩展系数上": [
+          "355",
+          1
+        ],
+        "扩展系数下": [
+          "355",
+          1
+        ],
+        "扩展系数左": [
+          "355",
+          3
+        ],
+        "扩展系数右": [
+          "355",
+          3
+        ],
+        "输出尺寸": "原像素",
+        "自定义宽": 1024,
+        "自定义高": 1024,
+        "倍数取整": 0,
+        "图像": [
+          "338",
+          0
+        ],
+        "遮罩": [
+          "338",
+          1
+        ]
+      }
+    },
+    "355": {
+      "class_type": "数学运算_孤海",
+      "inputs": {
+        "值1": "1.0 if b==d else (2/3*(b-d))/min(c,d)+1.0",
+        "值2": "1.0 if a==c else (2/3*(a-c))/min(c,d)+1.0",
+        "a": [
+          "356",
+          1
+        ],
+        "b": [
+          "356",
+          2
+        ],
+        "c": [
+          "356",
+          3
+        ],
+        "d": [
+          "356",
+          4
+        ]
+      }
+    },
+    "356": {
+      "class_type": "孤海遮罩分析",
+      "inputs": {
+        "上扩百分比": 0,
+        "下扩百分比": 0,
+        "左扩百分比": 0,
+        "右扩百分比": 0,
+        "遮罩": [
+          "338",
+          1
+        ]
+      }
+    },
+    "338": {
+      "class_type": "孤海外补画板可视化",
+      "inputs": {
+        "单位": "像素",
+        "左": 0,
+        "右": 0,
+        "上": 0,
+        "下": 0,
+        "最大输出长边": 5120,
+        "整除数": 0,
+        "外补颜色": "#808080",
+        "gh_visual_ratio": "自由比例",
+        "gh_visual_layout": "",
+        "图像": [
+          "339",
+          0
+        ],
+        "遮罩": [
+          "339",
+          1
+        ]
+      }
+    },
+    "339": {
+      "class_type": "LoadImageGoohai",
+      "inputs": {
+        "image": "",
+        "保留透明通道": false,
+        "crop": ""
+      }
+    },
+    "347": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "334",
+          0
+        ],
+        "vae": [
+          "343",
+          0
+        ]
+      }
+    },
+    "334": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "333",
+          0
+        ],
+        "guider": [
+          "335",
+          0
+        ],
+        "sampler": [
+          "344",
+          0
+        ],
+        "sigmas": [
+          "345",
+          0
+        ],
+        "latent_image": [
+          "341",
+          2
+        ]
+      }
+    },
+    "333": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": [
+          "357",
+          0
+        ]
+      }
+    },
+    "357": {
+      "class_type": "Seed (rgthree)",
+      "inputs": {
+        "seed": -1
+      }
+    },
+    "335": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "346",
+          0
+        ],
+        "conditioning": [
+          "341",
+          0
+        ]
+      }
+    },
+    "346": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "Qwen2.1_扩图_GH_3750.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "354",
+          0
+        ]
+      }
+    },
+    "354": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "qwen_image_2.1_turbo_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "341": {
+      "class_type": "TextEncodeQwenImage21GH",
+      "inputs": {
+        "prompt": [
+          "351",
+          0
+        ],
+        "negative_prompt": "",
+        "latent_width": [
+          "340",
+          1
+        ],
+        "latent_height": [
+          "340",
+          2
+        ],
+        "mode": "填充",
+        "ref_image_size": "自动",
+        "clip": [
+          "342",
+          0
+        ],
+        "vae": [
+          "343",
+          0
+        ],
+        "image_01": [
+          "340",
+          0
+        ]
+      }
+    },
+    "351": {
+      "class_type": "CR Text Concatenate",
+      "inputs": {
+        "separator": "",
+        "text1": [
+          "353",
+          0
+        ],
+        "text2": [
+          "352",
+          0
+        ]
+      }
+    },
+    "353": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "移除图像中的灰色区域，无缝自然延展为完整图像。"
+      }
+    },
+    "352": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": ""
+      }
+    },
+    "340": {
+      "class_type": "图像缩放V2_孤海",
+      "inputs": {
+        "宽度": 512,
+        "高度": 512,
+        "缩放方法": "按长边等比例",
+        "将边缩放到": [
+          "349",
+          0
+        ],
+        "缩放插值": "Lanczos",
+        "缩放模式": "拉伸",
+        "固定方向": "居中",
+        "执行条件": "总是",
+        "填充颜色": "#808080",
+        "整除数": 32,
+        "图像": [
+          "348",
+          1
+        ]
+      }
+    },
+    "349": {
+      "class_type": "数学运算_孤海",
+      "inputs": {
+        "值1": "min(max(1024,b),a)",
+        "值2": "",
+        "a": [
+          "337",
+          0
+        ],
+        "b": [
+          "350",
+          0
+        ]
+      }
+    },
+    "337": {
+      "class_type": "GoohaiUniversalSlider",
+      "inputs": {
+        "值": 2048,
+        "output_type": "int"
+      }
+    },
+    "350": {
+      "class_type": "长边短边",
+      "inputs": {
+        "图像": [
+          "348",
+          1
+        ]
+      }
+    },
+    "342": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      }
+    },
+    "343": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      }
+    },
+    "344": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "345": {
+      "class_type": "ManualSigmas",
+      "inputs": {
+        "sigmas": "1.0, 0.978453, 0.954180, 0.926626, 0.895080, 0.845148, 0.704534, 0.414568, 0.150000, 0"
+      }
+    }
+  },
+  "seedvr2": {
+    "65": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "63",
+          0
+        ],
+        "filename_prefix": "CanvasPool"
+      }
+    },
+    "63": {
+      "class_type": "SeedVR2PostProcessing",
+      "inputs": {
+        "images": [
+          "59",
+          0
+        ],
+        "original_resized_images": [
+          "60",
+          0
+        ],
+        "color_correction_method": "wavelet"
+      }
+    },
+    "59": {
+      "class_type": "VAEDecodeTiled",
+      "inputs": {
+        "samples": [
+          "58",
+          0
+        ],
+        "vae": [
+          "62",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "58": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "64",
+          0
+        ],
+        "seed": 9527,
+        "steps": 1,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "positive": [
+          "56",
+          0
+        ],
+        "negative": [
+          "56",
+          1
+        ],
+        "latent_image": [
+          "55",
+          0
+        ],
+        "denoise": 1
+      }
+    },
+    "64": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "seedvr2_7b_nvfp4.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "56": {
+      "class_type": "SeedVR2Conditioning",
+      "inputs": {
+        "model": [
+          "64",
+          0
+        ],
+        "vae_conditioning": [
+          "55",
+          0
+        ]
+      }
+    },
+    "55": {
+      "class_type": "VAEEncodeTiled",
+      "inputs": {
+        "pixels": [
+          "57",
+          0
+        ],
+        "vae": [
+          "62",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8
+      }
+    },
+    "57": {
+      "class_type": "SeedVR2Preprocess",
+      "inputs": {
+        "resized_images": [
+          "60",
+          0
+        ]
+      }
+    },
+    "60": {
+      "class_type": "ResizeImageMaskNode",
+      "inputs": {
+        "input": [
+          "200",
+          0
+        ],
+        "resize_type": "scale by multiplier",
+        "resize_type.multiplier": 2,
+        "scale_method": "lanczos"
+      }
+    },
+    "200": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "example.png"
+      }
+    },
+    "62": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "seedvr2_ema_vae_fp16.safetensors"
+      }
+    }
+  },
+  "relayvsr": {
+    "106": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "video": [
+          "105",
+          0
+        ],
+        "filename_prefix": "CanvasPool",
+        "format": "auto",
+        "format.codec": "auto"
+      }
+    },
+    "105": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "images": [
+          "104",
+          0
+        ],
+        "audio": [
+          "2",
+          1
+        ],
+        "fps": [
+          "2",
+          2
+        ],
+        "bit_depth": "auto",
+        "color_space": "sRGB",
+        "chroma_subsampling": "auto",
+        "codec": "none"
+      }
+    },
+    "104": {
+      "class_type": "VSRDecode",
+      "inputs": {
+        "vae": [
+          "7",
+          0
+        ],
+        "samples": [
+          "6",
+          0
+        ],
+        "images": [
+          "2",
+          0
+        ],
+        "detail": 1
+      }
+    },
+    "7": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "relayvsr_flash_vae_x2_fp32.safetensors"
+      }
+    },
+    "6": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "4",
+          0
+        ],
+        "positive": [
+          "5",
+          0
+        ],
+        "negative": [
+          "5",
+          0
+        ],
+        "latent_image": [
+          "5",
+          1
+        ],
+        "seed": 0,
+        "steps": 1,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1
+      }
+    },
+    "4": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "relayvsr_x2_lightx2v_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "5": {
+      "class_type": "RelayVSRConditioning",
+      "inputs": {
+        "model": [
+          "4",
+          0
+        ],
+        "images": [
+          "2",
+          0
+        ]
+      }
+    },
+    "2": {
+      "class_type": "GetVideoComponents",
+      "inputs": {
+        "video": [
+          "1",
+          0
+        ]
+      }
+    },
+    "1": {
+      "class_type": "LoadVideo",
+      "inputs": {
+        "file": ""
       }
     }
   }

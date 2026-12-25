@@ -50,6 +50,8 @@ try {
     foreach ($file in @('server.py','relay.py','pool.py','canvas_mcp.py','pool_comfy.py','pool_presets.json','relay-ca.crt','desktop_sharing.py','client.js','mobile.css','manifest.webmanifest','icon-192.png','icon-512.png')) {
         Copy-Item -LiteralPath (Join-Path $releaseRepo ('mobile/' + $file)) -Destination $mobilePayload
     }
+    & (Join-Path $releaseRuntime 'python.exe') -B (Join-Path $PSScriptRoot 'pool_presets.py') (Join-Path $mobilePayload 'pool_presets.json')
+    if ($LASTEXITCODE -ne 0) { throw 'Canvas workflow registration failed.' }
     $desktopSdkFiles = @(
         'lib/net462/Microsoft.Web.WebView2.Core.dll',
         'lib/net462/Microsoft.Web.WebView2.WinForms.dll',

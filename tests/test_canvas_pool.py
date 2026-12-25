@@ -39,8 +39,8 @@ class Fake(BaseHTTPRequestHandler):
             self.answer({'CLIPLoader':{'input':{'required':{'clip_name':[['default']]}}}})
         elif self.path.startswith('/history/'):
             k=self.path.split('/')[-1]
-            output=next(n for n in ('479','49','364') if n in s.jobs[k])
-            key='gifs' if output=='364' else 'images'
+            output=next(n for n in ('479','49','364','370','38','331','65','106') if n in s.jobs[k])
+            key='gifs' if output in ('364','106') else 'images'
             file='CanvasPool_01.'+('mp4' if key=='gifs' else 'png')
             self.answer({k:{'outputs':{output:{key:[dict(filename=file,type='output')]}}}})
         elif self.path.startswith('/view?'):
@@ -163,12 +163,79 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             b.handle('a'*24,dict(op='status',id=j['job_id']))
 
+    def test_provider_defaults(self):
+        a,b=self.a,self.b
+        b.relay.sharing.device_defaults=({'params':{'minimax-h3-wenwu':dict(
+            steps=11,clipName='provider-h3.safetensors',duration=7,combatSpeed='on',
+            transitionStep=6,seed=191,chunks=5,speedValue=2)}},'')
+        b.settings(dict(action='pool-save',provider=True,address=self.two.url,models='h3,relayvsr,outpaint',allow='a'*24))
+        a.settings(dict(self.config,routes='PC '+('b'*24)+' h3,relayvsr,outpaint'))
+        (a.refs/'test.png').write_bytes(IMG)
+        (a.refs/'clip.mp4').write_bytes(VIDEO*3)
+        with patch.object(pool,'remote',lambda s,t,d:b.handle(s['id'],d)):
+            self.assertIn('relayvsr',a.tool('list_devices',{})['devices'][0]['workflows'])
+            fields=a.tool('workflow_parameters',dict(device='PC',model='h3'))['params']
+            self.assertEqual(fields['steps']['current'],11)
+            self.assertEqual(fields['clipName']['current'],'provider-h3.safetensors')
+            self.assertIn('beta',fields['scheduler']['options'])
+            for bad in ({'steps':99999},{'model_path':'file'},{'seed':2**55},{'combatSpeed':'bad'}):
+                with self.assertRaises(ValueError):
+                    a.tool('generate_video',dict(prompt='动作',device='PC',params=bad))
+            a.tool('generate_video',dict(prompt='动作',device='PC',params={'steps':9,'cfg':1.5,'lowresScale':0.5},references=['test.png','clip.mp4']))
+            r=self.wait(1)[0]
+            self.assertEqual(r['state'],'completed',r)
+            g=next(iter(self.two.jobs.values()))
+            for node,field,value in [('38','clip_name','provider-h3.safetensors'),('261','steps',9),('397','cfg',1.5),('397','lowres_scale',0.5),
+                ('401','chunks',5),('259','value',7),('331','model',['343',0]),('397','seed',191),
+                ('397','transition_step',6),('366','值',2),('265','ref_images.ref_image_0',['51',0]),
+                ('263','text','动作'),('1002','delimiter','\n')]:
+                self.assertEqual(g[node]['inputs'][field],value)
+            self.assertEqual(a.tool('workflow_parameters',dict(device='PC',model='h3'))['params']['steps']['current'],11)
+            self.assertIn('27',g)
+            self.assertNotIn('49',g)
+            a.tool('generate_video',dict(model='relayvsr',reference='clip.mp4',device='PC'))
+            self.assertEqual(self.wait(2)[0]['state'],'completed')
+            a.tool('generate_image',dict(model='outpaint',reference='test.png',left=100,device='PC'))
+            self.assertEqual(self.wait(3)[0]['state'],'completed')
+            self.assertEqual(list(self.two.jobs.values())[-1]['338']['inputs']['左'],100)
+            self.assertFalse(b.uploads)
+
+    def test_new_preset_discovery(self):
+        extract=runpy.run_path(str(ROOT/'packaging/windows/pool_presets.py'))['extract']
+        template='''    id: "future-demo",
+    name: "未来模型",
+    promptTargets: [{ node: "1", input: "text" }],
+    workflowJson: '{"1":{"class_type":"Demo","inputs":{"text":"","steps":7}},"2":{"class_type":"SaveImage","inputs":{"images":["1",0]}}}',
+    params: [
+      { key: "steps", label: "步数", type: "number", min: 1, max: 40, step: 1, default: 7, node: "1", input: "steps" }
+    ]
+  }, {
+'''
+        html=(ROOT/'index.html').read_text('utf8').replace('    id: "qwen-image-21",',template+'    id: "qwen-image-21",')
+        manifest=extract(html)
+        (self.root/'pool_presets.json').write_text(manifest,'utf8')
+        for f in ('canvas_mcp.py','pool_comfy.py'):
+            (self.root/f).write_bytes((ROOT/'mobile'/f).read_bytes())
+        tools=runpy.run_path(str(self.root/'canvas_mcp.py'))
+        self.assertIn('future-demo',tools['image_models'])
+        mod=runpy.run_path(str(self.root/'pool_comfy.py'))
+        spec=mod['validate'](dict(model='future-demo',prompt='sample',params={'steps':16}))
+        graph=mod['workflow'](spec)
+        self.assertEqual(graph['1']['inputs'],dict(text='sample',steps=16))
+
     def test_presets(self):
         extracted=runpy.run_path(str(ROOT/'packaging/windows/pool_presets.py'))['extract']()
         self.assertEqual(extracted,pool_comfy.PRESETS.read_text('utf8'))
         for model in pool.MODEL:
-            graph=pool_comfy.workflow(pool.validate(dict(model=model,prompt='你好')))
-            self.assertNotIn('LoadImage',[n['class_type'] for n in graph.values()])
+            spec=dict(model=model,prompt='你好')
+            if model in pool_comfy.EDIT:
+                sample=VIDEO if model=='relayvsr' else IMG[:25]+bytes([6])+IMG[26:]
+                spec['image']=base64.b64encode(sample).decode()
+            if model=='outpaint':
+                spec['left']=128
+            graph=pool_comfy.workflow(pool.validate(spec),'upload.png' if model in pool_comfy.EDIT else '')
+            if model not in pool_comfy.EDIT:
+                self.assertNotIn('LoadImage',[n['class_type'] for n in graph.values()])
             self.assertNotIn('PurgeVRAM',json.dumps(graph))
             for n in graph.values():
                 for v in n['inputs'].values():
