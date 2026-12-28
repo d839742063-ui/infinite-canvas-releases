@@ -210,7 +210,7 @@ class InstalledHandler(CanvasHandler):
         path = self.path.split("?", 1)[0]
         proxy = path.startswith(("/comfy/", "/ark/", "/deepseek/", "/_canvas/harness/", "/tela/", "/tela-control/")) or SHARED_ROUTE.fullmatch(path)
         private = proxy or path in (STATUS_PATH, STOP_PATH, UPDATE_PATH, UPDATE_INSTALL_PATH, UPDATE_PROGRESS_PATH,
-                                    SHARE_SETTINGS_PATH, "/_canvas/pool", "/_canvas/device-defaults")
+                                    SHARE_SETTINGS_PATH, "/_canvas/pool", "/_canvas/device-defaults", "/_canvas/video-compatible")
         if host not in hosts or (origin and origin not in {"http://" + item for item in hosts}):
             self.local_reply(403)
             return False

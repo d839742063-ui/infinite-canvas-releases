@@ -37,7 +37,7 @@ def extract(text=None):
                             ('outpaint','qwen-outpaint-21','331'), ('seedvr2','seedvr2-upscale','65'),
                             ('relayvsr','h3-relayvsr','106')]
     ids=re.findall(r'^    id: "([a-zA-Z0-9_-]+)"',text,re.M)
-    known={n for _,n,_ in builtins}|{'volcengine-seedream','volcengine-seedance','tela-h3'}
+    known={n for _,n,_ in builtins}|{'volcengine-seedream','volcengine-seedance','tela-h3','h3-swap'}
     extra=[(n,n,None) for n in ids if n not in known]
     for key,name,root in builtins+extra:
         preset = text.split('id: "'+name+'"',1)[1]

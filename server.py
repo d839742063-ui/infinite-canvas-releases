@@ -515,7 +515,52 @@ class CanvasHandler(SimpleHTTPRequestHandler):
             pump(upstream, self.connection)
             browser_to_upstream.join(timeout=1)
 
+    video_slot = threading.BoundedSemaphore(1)
+
+    def compatible_video(self):
+        self.close_connection = True
+        if not self.api_same_origin() or self.headers.get("X-Canvas-Client") != "1":
+            return self.api_reply(403, {"error": "请从本机画布打开"})
+        sizes = self.headers.get_all("Content-Length", [])
+        if len(sizes) != 1 or not re.fullmatch(r"[0-9]{1,10}", sizes[0]) or not 0 < int(sizes[0]) <= 2**31:
+            return self.api_reply(413, {"error": "自动转换支持最大 2 GB 的视频"})
+        tools = Path(os.environ.get("LOCALAPPDATA", DIRECTORY)) / "InfiniteCanvas" / "tools"
+        tela = Path(tela_resolve_paths(tela_load_config())[2])
+        exe = next((str(p) for p in (tools / "ffmpeg.exe", tela / "ffmpeg.exe") if p.is_file()), None) or shutil.which("ffmpeg")
+        if not exe:
+            return self.api_reply(503, {"error": "未找到 FFmpeg，请安装后重试"})
+        with self.video_slot, tempfile.TemporaryDirectory(prefix="canvas-video-") as folder:
+            src, dst = Path(folder)/"input", Path(folder)/"preview.mp4"
+            remaining = int(sizes[0])
+            with src.open("wb") as f:
+                while remaining:
+                    chunk = self.rfile.read(min(remaining, 1024**2))
+                    if not chunk:
+                        return
+                    f.write(chunk)
+                    remaining -= len(chunk)
+            try:
+                subprocess.run([exe, "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+                    "-format_whitelist", "mov,matroska,webm,avi,flv,mpeg,mpegts,asf,hevc,h264,ogg",
+                    "-i", str(src), "-map", "0:V:0", "-map", "0:a:0?", "-vf",
+                    "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-preset", "veryfast",
+                    "-crf", "18", "-pix_fmt", "yuv420p", "-threads", "4", "-c:a", "aac",
+                    "-b:a", "192k", "-movflags", "+faststart", str(dst)], timeout=1800,
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except (OSError, subprocess.SubprocessError):
+                return self.api_reply(422, {"error": "视频转换失败，请检查原片和磁盘空间"})
+            with dst.open("rb") as f:
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(dst.stat().st_size))
+                self.end_headers()
+                shutil.copyfileobj(f, self.wfile)
+
     def do_POST(self):
+        if self.path == "/_canvas/video-compatible":
+            return self.compatible_video()
         if self.path.startswith("/_canvas/harness/"):
             self.harness_request()
         elif self.path.startswith("/comfy/transfer/"):

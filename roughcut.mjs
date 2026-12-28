@@ -2,6 +2,63 @@ import {Input, BlobSource, ALL_FORMATS, CanvasSink, AudioBufferSink, Output, Buf
   Mp4OutputFormat, WebMOutputFormat, CanvasSource, AudioBufferSource, canEncodeVideo, canEncodeAudio} from "./vendor/mediabunny.min.mjs";
 
 const fps=30, rate=48000;
+// Reuse the encoded Dogking shots and the original complete soundtrack.
+import {EncodedPacketSink,EncodedVideoPacketSource,EncodedAudioPacketSource} from "./vendor/mediabunny.min.mjs";
+export async function joinSwap(master,parts){
+  const opened=[];
+  function open(blob){
+    const input=new Input({source:new BlobSource(blob),formats:ALL_FORMATS});
+    opened.push(input);
+    return input;
+  }
+  try{
+    const full=open(master),original=await full.getPrimaryVideoTrack(),audio=await full.getPrimaryAudioTrack();
+    const inputs=await Promise.all(parts.map(async ({blob,original:before},i)=>{
+      const video=await open(blob).getPrimaryVideoTrack();
+      if(!video||await video.getCodec()!=="avc")throw Error("第 "+(i+1)+" 段需要 H.264 视频");
+      const cfg=await video.getDecoderConfig(),length=await video.computeDuration();
+      let span=length;
+      if(before&&before!==blob){
+        const old=await open(before).getPrimaryVideoTrack();
+        span=await old.computeDuration();
+        if(Math.abs(length-span)>.09)throw Error("第 "+(i+1)+" 段时长不匹配，请按原切点重跑");
+      }
+      return {video,cfg,length,span};
+    }));
+    const signature=c=>[c.codedWidth,c.codedHeight,c.codec,...new Uint8Array(c.description)].join(",");
+    if(!inputs.length||inputs.some(x=>signature(x.cfg)!==signature(inputs[0].cfg)))
+      throw Error("分段编码或尺寸不一致，请沿用原分辨率和帧率重跑");
+    if(Math.abs(inputs.reduce((s,x)=>s+x.span,0)-await original.computeDuration())>.05)
+      throw Error("分段总时长与成片不一致，请核对原任务");
+    const output=new Output({format:new Mp4OutputFormat(),target:new BufferTarget()});
+    const v=new EncodedVideoPacketSource("avc");
+    output.addVideoTrack(v);
+    const a=audio?new EncodedAudioPacketSource(await audio.getCodec()):null;
+    if(a)output.addAudioTrack(a);
+    await output.start();
+    let offset=0;
+    for(const {video,cfg,length,span} of inputs){
+      const origin=await video.getFirstTimestamp(),scale=span/length;
+      let first=true;
+      for await(const packet of new EncodedPacketSink(video).packets()){
+        if(first&&packet.type!=="key")throw Error("分段缺失首个关键帧");
+        await v.add(packet.clone({timestamp:offset+(packet.timestamp-origin)*scale,duration:packet.duration*scale}),first?{decoderConfig:cfg}:undefined);
+        first=false;
+      }
+      offset+=span;
+    }
+    v.close();
+    if(a){
+      const cfg=await audio.getDecoderConfig();
+      for await(const packet of new EncodedPacketSink(audio).packets()){
+        if(packet.timestamp>=0)await a.add(packet,{decoderConfig:cfg});
+      }
+      a.close();
+    }
+    await output.finalize();
+    return new Blob([output.target.buffer],{type:"video/mp4"});
+  }finally{for(const input of opened)input.dispose()}
+}
 async function audioPart(track,start,length,signal) {
   const context=new OfflineAudioContext(2,length,rate);
   if(track){

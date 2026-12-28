@@ -425,6 +425,48 @@
     border: 1px solid #454545; border-radius: 8px; background: #202020;
   }
   .media-reference-info .ref-summary { height: auto; overflow: visible; }
+  .swap-launch.hidden{display:none}
+  [data-shot-nav][hidden],.swap-basic[hidden],.swap-summary[hidden]{display:none!important}
+  .swap-basic {width:100%;display:grid;gap:7px;padding-top:5px;border-top:1px solid #414141}
+  .swap-row {display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+  .swap-launch label {display:inline-flex;gap:5px;align-items:center;cursor:pointer;color:#ddd}
+  .swap-launch input[type=number]{width:64px;background:#151515;color:#eee;border:1px solid #444;padding:4px;border-radius:6px}
+  .swap-launch input[type=checkbox]{accent-color:#eee}
+  .swap-basic .swap-add{border:1px solid #555;border-radius:8px;padding:6px 8px}
+  .swap-basic [data-basic-images]{display:flex;gap:6px;flex-wrap:wrap}
+  .swap-launch .swap-basic button{font-size:11px;padding:3px}
+  .swap-basic img{display:block;width:50px;height:42px;object-fit:contain;background:#111;border-radius:5px}
+  .swap-launch {flex-wrap:wrap;display:flex;gap:10px;align-items:center;color:#bbb;padding:6px 0}
+  .swap-editor {width:min(940px,96vw);max-height:92dvh;background:#181818;color:#eee;border:1px solid #484848;border-radius:20px;padding:20px;overflow:auto;box-shadow:0 22px 100px #0009}
+  .swap-editor::backdrop {background:#000a}
+  .swap-editor header,.swap-editor footer,.swap-tools {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .swap-editor header,.swap-editor footer {justify-content:space-between}
+  .swap-editor main[hidden],.swap-editor [hidden]{display:none!important}
+  .swap-mode {margin:12px 0 5px;justify-content:space-between;background:#232323;border-radius:10px;padding:10px}
+  .swap-mode select{background:#333;color:white;border:1px solid #555;border-radius:6px;padding:5px}
+  .swap-mode label{cursor:pointer}
+  .swap-editor .swap-import {margin-top:14px;padding:10px 0;border-top:1px solid #333}
+  .swap-editor [data-status],.swap-editor [data-cliplabel]{display:block;overflow-wrap:anywhere}
+  .swap-editor .swap-pics{max-height:185px;overflow:auto}
+  .swap-editor main {display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin:16px 0}
+  .swap-editor section {min-width:0}
+  .swap-editor video {background:#0c0c0c;width:100%;height:clamp(150px,33vh,330px);border-radius:12px;object-fit:contain}
+  .swap-editor label,.swap-editor small {color:#bbb;font-size:12px;line-height:1.7}
+  .swap-editor :is(input,textarea,button),.swap-launch button {font:inherit;color:#eee;background:#2a2a2a;border:1px solid #444;border-radius:9px;padding:7px 10px}
+  .swap-editor button,.swap-launch button {cursor:pointer}
+  .swap-editor button:hover,.swap-editor button.on {background:#414141;border-color:#eee}
+  .swap-editor button:disabled {opacity:.4;cursor:default}
+  .swap-editor textarea {display:block;width:100%;resize:vertical;margin:5px 0 10px;line-height:1.5;background:#111}
+  .swap-editor input[type=number] {width:82px}
+  .swap-editor input[type=range] {width:100%;padding:0;height:30px;accent-color:white;cursor:ew-resize}
+  .swap-strip {display:flex;overflow:auto;gap:4px;margin:8px 0}
+  .swap-strip button {flex-shrink:0;font-variant-numeric:tabular-nums}
+  .swap-editor button.on,.swap-editor .primary {background:#eee;color:#171717}
+  .swap-editor .primary:hover,.swap-editor button.on:hover {background:white}
+  .swap-pics {display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .swap-pics button {padding:4px;font-size:11px}
+  .swap-pics img {width:60px;height:58px;object-fit:contain;display:block;background:#111;border-radius:5px;margin-bottom:3px}
+  @media(max-width:720px){.swap-editor main{grid-template-columns:1fr}.swap-editor{padding:12px}.swap-editor video{height:23vh}}
   .node.video-upscale .media-reference-info { display: none; }
   .node.generating .media-controls-panel { display: none; }
   .media-play {
@@ -1346,7 +1388,7 @@
   </div>
   <div class="cover-release">
     <button id="checkCanvasUpdates" class="btn" type="button" hidden>检查更新</button>
-    <p id="coverVersion" class="cover-version">版本 2.4.13</p>
+    <p id="coverVersion" class="cover-version">版本 2.4.22</p>
   </div>
 </section>
 
@@ -2280,6 +2322,24 @@
       { key: "relayDetail", label: "超分细节", type: "number", node: "104", input: "detail", min: 0, max: 1, step: 0.01, default: 1, quick: true }
     ]
   }, {
+    id: "h3-swap",
+    name: "H3 人物替换 · Tela V3",
+    shortName: "H3 人物替换",
+    note: "连入原视频和人物参考图，在分镜编辑中切分原片。显存预算按运行 ComfyUI 的电脑设置，建议预留 2–3 GB。需安装 Dogking、Mie Tela 和 Essentials。",
+    kind: "video", inputVideoNode: "587", outputVideoNode: "512", promptTargets: [],
+    workflowJson: "{\"485\":{\"class_type\":\"ComfySwitchNode\",\"inputs\":{\"switch\":[\"513\",1],\"on_false\":[\"634\",0],\"on_true\":[\"666\",0]}},\"512\":{\"class_type\":\"DogkingVideoConcat\",\"inputs\":{\"段序号\":[\"587\",2],\"段数\":[\"587\",3],\"fps\":24,\"任务名\":[\"514\",0],\"开始时清空旧片段\":true,\"合并后保留片段\":true,\"图像\":[\"567\",0],\"音频\":[\"587\",5],\"段音频\":[\"525\",0]}},\"513\":{\"class_type\":\"DogkingPrevSegmentFrames\",\"inputs\":{\"段序号\":[\"587\",2],\"任务名\":[\"514\",0],\"取末帧数\":[\"587\",10],\"片段根目录\":\"\",\"缺段时\":\"报错\",\"段数\":[\"587\",3],\"启用续接\":[\"587\",15]}},\"514\":{\"class_type\":\"PrimitiveString\",\"inputs\":{\"value\":\"人物替换\"}},\"525\":{\"class_type\":\"TrimAudioDuration\",\"inputs\":{\"start_index\":[\"587\",9],\"duration\":[\"587\",4],\"audio\":[\"587\",0]}},\"567\":{\"class_type\":\"ImageFromBatch+\",\"inputs\":{\"start\":[\"587\",8],\"length\":[\"587\",7],\"image\":[\"632\",2]}},\"587\":{\"class_type\":\"DogkingVideoSplit\",\"inputs\":{\"视频路径\":\"\",\"输出模式\":\"顺序\",\"自动连续\":false,\"当前段\":1,\"续接开关\":true,\"续接帧数\":5,\"画面比例\":\"源视频比例\",\"一采像素\":0.45,\"分段数据\":\"\",\"参考图数据\":\"\",\"全局提示词\":\"\",\"二采像素\":1.3,\"分段视频数据\":\"\",\"参考短边\":960,\"参考视频像素\":0.8}},\"631\":{\"class_type\":\"EmptyMiniMaxH3LatentAV\",\"inputs\":{\"width\":[\"587\",12],\"height\":[\"587\",13],\"length\":[\"587\",6]}},\"632\":{\"class_type\":\"MieTelaRef2VASamplerV2\",\"inputs\":{\"start_from\":\"empty latent\",\"seed\":42,\"steps\":6,\"sampler\":\"euler\",\"scheduler\":\"simple\",\"denoise\":1.0,\"video_shift\":12.0,\"audio_shift\":3.0,\"width\":960,\"height\":544,\"length\":124,\"audio_mode\":\"auto\",\"model\":[\"646\",0],\"prompt\":[\"587\",1],\"samples\":[\"631\",0],\"references\":[\"663\",0],\"options\":[\"656\",0],\"sigmas\":[\"685\",0]}},\"634\":{\"class_type\":\"MieTelaAddLoRA\",\"inputs\":{\"lora\":\"minimaxh3\\\\minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors\",\"strength\":1.0,\"apply_mode\":\"auto\",\"extra_loras\":\"[{\\\"lora\\\":\\\"minimaxh3\\\\\\\\h3_character_swap_v1.5.safetensors\\\",\\\"strength\\\":1,\\\"apply_mode\\\":\\\"auto\\\"},{\\\"lora\\\":\\\"minimaxh3\\\\\\\\bounceV07_fl2va-000230_Intense.safetensors\\\",\\\"strength\\\":0.5,\\\"apply_mode\\\":\\\"auto\\\"}]\"}},\"642\":{\"class_type\":\"MieTelaRef2VATailPins\",\"inputs\":{\"overlap_frames\":[\"513\",3],\"images\":[\"513\",0]}},\"646\":{\"class_type\":\"MieTelaH3Models\",\"inputs\":{\"checkpoint\":\"minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors\",\"text_encoder\":\"qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors\",\"video_vae\":\"minimax_h3_video_vae_int8_convrot.safetensors\",\"audio_vae\":\"minimax_h3_audio_vae_fp32.safetensors\",\"plato_key\":\"none\",\"lora_stack\":[\"485\",0]}},\"651\":{\"class_type\":\"MieTelaRuntimeSettingsV2\",\"inputs\":{\"vram_budget\":\"Custom\",\"vram_budget.amount\":9,\"vram_budget.unit\":\"GB\",\"attention_mode\":\"spark\",\"vae_tileshare\":false,\"residency_policy\":\"Automatic\",\"preload_codecs\":\"default\",\"ram_budget\":\"auto\",\"gpu_limit\":\"default\",\"refiner_residency\":\"auto\",\"strict_fastpath\":\"default\",\"keep_comfy_models\":false}},\"652\":{\"class_type\":\"MieTelaWindowSettings\",\"inputs\":{\"force_single_pass\":false,\"window_blend\":\"auto\",\"window_frames\":0,\"window_overlap\":0,\"warmup_steps\":0,\"carry_frames\":0,\"window_rope\":\"local\",\"reblock_reuse\":\"default\",\"options\":[\"651\",0]}},\"653\":{\"class_type\":\"MieTelaPreviewSettings\",\"inputs\":{\"live_preview\":true,\"preview_interval\":1.0,\"preview_size\":512,\"preview_frames\":[\"587\",6],\"preview_fps\":12,\"preview_decoder\":\"Latent2RGB\",\"options\":[\"652\",0]}},\"656\":{\"class_type\":\"MieTelaNativeUpscaleSettings\",\"inputs\":{\"upscale_model\":\"minimax_h3_latent_upscaler_3d_fp16.safetensors\",\"mode\":\"M+N\",\"scale\":[\"668\",0],\"refine_denoise\":0.8000000000000005,\"low_res_steps\":3,\"high_res_steps\":3,\"split_sigma\":0.8,\"refine_steps\":3,\"refine_sampler\":\"same\",\"options\":[\"653\",0]}},\"663\":{\"class_type\":\"MieTelaRef2VAReferencesV2\",\"inputs\":{\"video_audio\":\"Ignore\",\"persona_pack\":\"\",\"lock_start_s\":0.0,\"lock_end_s\":0.0,\"size_mode_0\":\"auto\",\"megapixels_0\":1.0,\"prompt_only_0\":false,\"size_mode_1\":\"auto\",\"megapixels_1\":1.0,\"prompt_only_1\":false,\"size_mode_2\":\"auto\",\"megapixels_2\":1.0,\"prompt_only_2\":false,\"size_mode_3\":\"auto\",\"megapixels_3\":1.0,\"prompt_only_3\":false,\"size_mode_4\":\"auto\",\"megapixels_4\":1.0,\"prompt_only_4\":false,\"size_mode_5\":\"auto\",\"megapixels_5\":1.0,\"prompt_only_5\":false,\"size_mode_6\":\"auto\",\"megapixels_6\":1.0,\"prompt_only_6\":false,\"size_mode_7\":\"auto\",\"megapixels_7\":1.0,\"prompt_only_7\":false,\"size_mode_8\":\"auto\",\"megapixels_8\":1.0,\"prompt_only_8\":false,\"video_megapixels\":0.0,\"reference_images.ref_image_0\":[\"587\",16],\"reference_images.ref_image_1\":[\"587\",17],\"reference_images.ref_image_2\":[\"587\",18],\"reference_images.ref_image_3\":[\"587\",19],\"reference_images.ref_image_4\":[\"587\",20],\"reference_video\":[\"587\",11],\"source_audio\":[\"587\",0],\"frame_pins\":[\"670\",0],\"reference_images.ref_image_5\":[\"587\",21]}},\"666\":{\"class_type\":\"MieTelaAddLoRA\",\"inputs\":{\"lora\":\"minimaxh3\\\\h3_antiburn_universal_v1.safetensors\",\"strength\":0.5,\"apply_mode\":\"auto\",\"extra_loras\":\"[]\",\"stack\":[\"634\",0]}},\"668\":{\"class_type\":\"ComfyMathExpression\",\"inputs\":{\"expression\":\"max(1, sqrt(c * 1000000 / (a * b)))\\n\",\"values.a\":[\"587\",12],\"values.b\":[\"587\",13],\"values.c\":[\"587\",14]}},\"670\":{\"class_type\":\"ComfySwitchNode\",\"inputs\":{\"switch\":[\"513\",1],\"on_true\":[\"642\",0]}},\"684\":{\"class_type\":\"DogkingManagerCleanup\",\"inputs\":{\"模式\":\"释放模型与节点缓存\",\"触发输入\":[\"512\",1]}},\"685\":{\"class_type\":\"ManualSigmas\",\"inputs\":{\"sigmas\":\"1.0, 0.972973, 0.923077, 0.8, 0.625, 0.3125, 0.0\"}}}",
+    params: [
+      { key: "segmentSeconds", label: "简单模式每段秒数", type: "number", min: 0.5, max: 600, step: 0.001, default: 5, virtual: true },
+      { key: "budget", label: "显存预算 GB", type: "number", min: 1, max: 192, step: 1, default: 9, node: "651", input: "vram_budget.amount", quick: true },
+      { key: "firstMP", label: "一采 MP", type: "number", min: .05, max: 16, step: .05, default: .45, node: "587", input: "一采像素", quick: true },
+      { key: "finalMP", label: "二采 MP", type: "number", min: 0, max: 16, step: .05, default: 1.3, node: "587", input: "二采像素", quick: true },
+      { key: "refMP", label: "参考视频 MP", type: "number", min: 0, max: 16, step: .05, default: .8, node: "587", input: "参考视频像素" },
+      { key: "shortEdge", label: "参考图短边 px", type: "number", min: 0, max: 8192, step: 32, default: 960, node: "587", input: "参考短边" },
+      { key: "overlap", label: "续接帧数", type: "select", options: ["0","5","22","39"], optionLabels: ["不续接","5 帧","22 帧","39 帧"], default: "5", virtual: true, quick: true },
+      { key: "swapSeed", label: "种子", type: "number", min: -1, max: 999999999, step: 1, default: 42, node: "632", input: "seed" },
+      { key: "keepParts", label: "合并后保留片段", type: "select", options: ["true","false"], optionLabels: ["保留","清理"], default: "true", node: "512", input: "合并后保留片段" }
+    ]
+  }, {
     id: "volcengine-seedance",
     name: "火山方舟 Seedance",
     shortName: "火山 Seedance",
@@ -2311,7 +2371,8 @@
   function isVideoUpscaleNode(node) {
     return !!(node?.generator && node.kind === "video" && getPresetForNode(node)?.inputVideoNode);
   }
-  function videoUpscaleSource(node) {
+  function videoUpscaleSource(node,masterOnly=false) {
+    if(!masterOnly&&!node.swapSimple&&node.presetId==="h3-swap"&&node.swapPlan?.clips?.length)return {...node.swapPlan.clips[0],name:node.swapPlan.clips.length+" 个片段"};
     if (node.assetId) return { assetId: node.assetId, name: node.sourceName || node.title };
     const linked = incomingNodes(node.id).find(function (source) {
       return isMedia(source) && source.kind === "video" && (source.resultAssetId || source.assetId);
@@ -2579,12 +2640,43 @@
     memoryAssets.delete(id);
     try { const db = await openAssetDb(); db.transaction("assets", "readwrite").objectStore("assets").delete(id); } catch (err) { /* ignore */ }
   }
+  const videoJobs = new Map();
+  async function playableVideo(blob) {
+    if (!["localhost","127.0.0.1"].includes(location.hostname)) return blob;
+    const probe = document.createElement("video"), url = URL.createObjectURL(blob);
+    try {
+      probe.muted=true; probe.preload="auto";
+      const loaded=await waitForVideoFrame(probe,"loadeddata",()=>{probe.src=url;},10000);
+      if (loaded && probe.videoWidth && probe.videoHeight) return blob;
+    } finally {
+      probe.removeAttribute("src"); probe.load(); URL.revokeObjectURL(url);
+    }
+    toast("正在本机转换视频预览，原片保留…");
+    const res=await fetch("/_canvas/video-compatible",{method:"POST",headers:{"X-Canvas-Client":"1"},body:blob});
+    if(!res.ok) throw Error((await res.json().catch(()=>null))?.error || "当前画布服务不支持转换");
+    const result=await res.blob();
+    if(!result.size || result.type!=="video/mp4") throw Error("没有获得兼容视频");
+    return result;
+  }
   async function assetUrl(id) {
     if (!id) return null;
     if (objectUrls.has(id)) return objectUrls.get(id);
     const rec = await assetGet(id); if (!rec || !rec.blob) return null;
     if (objectUrls.has(id)) return objectUrls.get(id);
-    const url = URL.createObjectURL(rec.blob); objectUrls.set(id, url); return url;
+    let blob=rec.blob;
+    if(rec.meta?.kind==="video" || blob.type.startsWith("video/")){
+      const revision=rec.meta?.revision;
+      let job=videoJobs.get(id);
+      if(!job || job.revision!==revision){
+        job={revision,promise:playableVideo(blob).catch(err=>{toast("兼容预览失败："+err.message);return rec.blob;})};
+        videoJobs.set(id,job);
+      }
+      blob=await job.promise;
+      if(objectUrls.has(id))return objectUrls.get(id);
+      if(videoJobs.get(id)!==job)return null;
+      videoJobs.delete(id);
+    }
+    const url = URL.createObjectURL(blob); objectUrls.set(id, url); return url;
   }
 
   // Only display surfaces use these keys. All edits, exports, references
@@ -2607,11 +2699,11 @@
     if (!record) return null;
     return record.preview ? blobToDataUrl(record.blob) : assetUrl(id);
   }
-  async function makeThumbnail(blob, kind, maxEdge = 640) {
+  async function makeThumbnail(blob, kind, maxEdge = 640, previewUrl = "") {
     if (kind === "audio") return "";
     let url = "", video = null;
     try {
-      url = URL.createObjectURL(blob);
+      url = previewUrl || URL.createObjectURL(blob);
       let media, width, height;
       if (kind === "image") {
         media = await new Promise(function (resolve, reject) {
@@ -2639,7 +2731,7 @@
     } catch (err) { return ""; }
     finally {
       if (video) { video.removeAttribute("src"); video.load(); }
-      if (url) URL.revokeObjectURL(url);
+      if (url && !previewUrl) URL.revokeObjectURL(url);
     }
   }
   function waitForVideoFrame(video, event, start, timeoutMs) {
@@ -2712,7 +2804,7 @@
       }
     }
 
-    const thumbnail = makeThumbnail(blob, kind);
+    const thumbnail = kind==="video" ? assetUrl(id).then(url=>url?makeThumbnail(blob,kind,640,url):"").catch(()=>"") : makeThumbnail(blob, kind);
     assetThumbnailWork.set(id, thumbnail);
     thumbnail.then(async function (thumb) {
       if (!thumb) return;
@@ -2751,7 +2843,7 @@
   function assetHasReferences(id, excludedNode) {
     const usesAsset = function (node) {
       return node && node !== excludedNode && (node.assetId === id || node.resultAssetId === id || node.secondAssetId === id ||
-        node.outpaintFrame?.assetId === id || node.videoRefs?.some(function (ref) { return ref?.assetId === id; }));
+        node.outpaintFrame?.assetId === id || node.swapPlan?.clips?.some(c=>c.assetId===id) || node.videoRefs?.some(function (ref) { return ref?.assetId === id; }));
     };
     return state.nodes.some(usesAsset) || nodeClipboard?.data.nodes.some(usesAsset) ||
       projectStore.projects.some(function (project) {
@@ -3164,6 +3256,7 @@
     }
     for (const node of media) {
       add(node.secondAssetId, "image", "");
+      for(const clip of node.swapPlan?.clips||[])add(clip.assetId,"video",clip.name);
       for (const ref of node.videoRefs || []) add(ref.assetId, ref.kind, ref.name || "");
     }
     return [...items.values()];
@@ -3537,6 +3630,10 @@
       secondAssetId: typeof raw.secondAssetId === "string" ? raw.secondAssetId : "",
       useSecondImage: !!raw.useSecondImage,
       // 视频/图片节点连入的参考素材登记：必须保留，否则重新载入后参考计数归零、生成时找不到参考素材
+      swapSimple: typeof raw.swapSimple==="boolean"?raw.swapSimple:!raw.swapPlan?.shots?.length,
+      swapOutput:raw.swapOutput&&Number.isInteger(raw.swapOutput.count)?JSON.parse(JSON.stringify(raw.swapOutput)):null,
+      swapBatchPref:raw.swapBatchPref!==false,swapAuto:raw.swapBatchPref!==false,swapLink:raw.swapLink!==false,
+      swapPlan: Array.isArray(raw.swapPlan?.shots) ? JSON.parse(JSON.stringify(raw.swapPlan)) : null,
       videoRefs: Array.isArray(raw.videoRefs) ? raw.videoRefs.filter(function (r) {
         return r && typeof r === "object" && typeof r.assetId === "string" && r.assetId;
       }).map(function (r) {
@@ -4003,7 +4100,7 @@
     return "M " + (g.x1 + o) + " " + (g.y1 + o) + " C " + (g.c1x + o) + " " + (g.c1y + o) + ", " + (g.c2x + o) + " " + (g.c2y + o) + ", " + (g.x2 + o) + " " + (g.y2 + o);
   }
   function updateTempEdge(sourceId, point, sourceBox) {
-    const a = sourceBox || getNode(sourceId); if (!a) return;
+    const a = sourceBox || getNode(sourceId); if (!a || !getNode(sourceId)) return hideTempEdge();
     tempEdge.setAttribute("d", svgD(edgeGeometry(a, { x: point.x, y: point.y - 20, w: 0, h: 40 })));
     tempEdge.style.display = "block";
   }
@@ -4023,15 +4120,885 @@
     return NODE_SURFACE_COLORS.includes(node.color) ? node.color : NODE_SURFACE_COLORS[0];
   }
   // 视频节点常驻面板：参考素材计数 + 全部参数内联编辑
+  function swapImages(node) { return arkReferences(node).filter(r=>r.kind==="image"); }
+  function swapShot(end, prev) {
+    return {end, prompt:"", refs:prev ? prev.refs.slice() : [], join:!!prev};
+  }
+  function swapCleanName(name) {
+    return String(name||"").replace(/[\\/:*?"<>|\x00-\x1f]/g,"_").trim().replace(/^\.+|[. ]+$/g,"").slice(0,36) || "人物替换";
+  }
+  function swapVideo(url) {
+    const v=document.createElement("video");
+    v.controls=true; v.playsInline=true; v.preload="metadata";
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>v.onerror(),30000);
+      v.onerror=()=>{clearTimeout(timer); reject(new Error("无法读取原片时长，请使用浏览器可播放的 MP4"));};
+      v.onloadedmetadata=()=>{clearTimeout(timer); if(v.duration>0 && isFinite(v.duration)) resolve(v); else v.onerror();};
+      v.src=url;
+    });
+  }
+  function swapBase(value) { return String(value||"").replace(/\\/g,"/").split("/").pop().trim().toLowerCase(); }
+  function swapStem(value) { return swapBase(value).replace(/\.[^.]+$/,""); }
+  function swapNumber(value) { const m=swapStem(value).match(/(\d+)$/);return m?Number(m[1]):null; }
+  function swapMatch(items,name,number=false) {
+    const stem=swapStem(name),n=swapNumber(name);
+    for(const matches of [items.filter(x=>swapBase(x.name)===swapBase(name)),items.filter(x=>swapStem(x.name)===stem),
+      number&&n!==null?items.filter(x=>swapNumber(x.name)===n):[]]){
+      if(matches.length>1)throw Error("存在重名或同编号文件，请先区分："+swapBase(name));
+      if(matches.length)return matches[0];
+    }
+  }
+  async function swapImportJSON(file,clips,existing,master,images,pics) {
+    const data=JSON.parse((await file.text()).replace(/^\uFEFF/,""));
+    const rows=Array.isArray(data)?data:data.segments;
+    if(!Array.isArray(rows)||!rows.length||rows.length>500)throw Error("JSON 需要包含 1–500 条 segments");
+    const fresh=[],cache=new Map(),parts=[],global=list(data.refs??data.pictures)??data.images??[];
+    function list(x){return Array.isArray(x)?x:x?.images;}
+    async function refId(raw) {
+      const obj=typeof raw==="string"?{file:raw}:raw;
+      if(!obj)throw Error("缺少全局参考图");
+      const path=obj.file||obj.path||obj.image||obj.name||"",embedded=obj.data||obj.base64||(/^data:image\//i.test(path)?path:"");
+      const key=embedded||path;
+      if(!key)throw Error("参考图缺少文件名或内嵌数据");
+      if(cache.has(key))return cache.get(key);
+      let pic;
+      if(embedded){
+        const m=embedded.match(/^data:(image\/[\w.+-]+);base64,/i),mime=(m?.[1]||obj.mime||obj.type||"image/jpeg").toLowerCase();
+        if(!/^image\/(jpeg|jpg|png|webp|bmp|gif)$/.test(mime))throw Error("不支持的内嵌参考图类型");
+        const bytes=Uint8Array.from(atob(embedded.slice(m?.[0].length||0)),c=>c.charCodeAt(0));
+        pic=new File([bytes],swapCleanName(obj.name||"参考图")+"."+mime.split("/")[1],{type:mime});
+      }else{
+        pic=swapMatch(images,path);
+        if(!pic){
+          const known=swapMatch(pics,path);
+          if(!known)throw Error("未找到参考图 "+swapBase(path)+"，请同时选择 JSON 和图片，或从片段文件夹导入");
+          cache.set(key,known.assetId);return known.assetId;
+        }
+      }
+      const bitmap=await createImageBitmap(pic);bitmap.close();
+      const assetId=uid("a");fresh.push({file:pic,assetId});cache.set(key,assetId);return assetId;
+    }
+    const globalBySlot=new Map(global.map((p,i)=>[Number(p?.slot??p?.index??p?.picture??i+1),p]));
+    const multi=clips.length>0;
+    for(const [i,row] of rows.entries()){
+      const name=row.video||row.clip||row.file,idx=Number(row.index??row.no??i+1)-1;
+      const clip=multi?(name?swapMatch(clips,name,true):clips[idx]):null;
+      if(multi&&!clip)throw Error("第 "+(i+1)+" 条对不上视频 "+(name||idx+1));
+      if(!multi&&name&&new Set(rows.map(r=>r.video||r.clip||r.file).filter(Boolean)).size>1)
+        throw Error("这是多片段 JSON，请先导入分段视频");
+      const prev=parts.filter(s=>s.clip===clip?.assetId).at(-1);
+      const same=existing.length===rows.length?existing[idx]:null;
+      const start=Number(row.start??(multi?prev?.end??0:row.end!=null?prev?.end??0:same?.start??existing[idx-1]?.end??prev?.end??0));
+      const length=row.duration??row.seconds??row.length;
+      const max=clip?.duration??master;
+      let end=Number(row.end??(length!=null?start+Number(length):multi?max:same?.end??(i===rows.length-1?master:NaN)));
+      if(Math.abs(end-max)<.05)end=max;
+      if(!(start>=0&&end-start>=.2499&&end<=max))throw Error("第 "+(i+1)+" 段时间不在视频范围内，或短于 0.25 秒");
+      const own=row.refs??row.pictures??row.images;
+      const source=list(own)??(global.length?global:(row.refs_strict||row.strict_refs?[]:null));
+      let refs=[],strict=source!=null;
+      if(source){
+        const ordered=source.map((r,j)=>({slot:Number(r?.slot??r?.index??r?.picture??j+1),r})).sort((a,b)=>a.slot-b.slot);
+        if(ordered.length>6||ordered.some((x,j)=>x.slot!==j+1))throw Error("第 "+(i+1)+" 段参考图编号必须从 1 连续排列，最多 6 张");
+        for(const {r} of ordered)refs.push(await refId(typeof r==="number"||/^\d+$/.test(r)?globalBySlot.get(+r):r));
+      }else{
+        const old=existing.find((s,j)=>s.clip===clip?.assetId&&Math.abs((s.start??existing[j-1]?.end??0)-start)<.01);
+        refs=old?.refs?.slice()||[];strict=!!old?.strict;
+      }
+      const prompt=String(row.prompt??row.text??"").trim();
+      if(strict)for(const match of prompt.matchAll(/<Picture\s+(\d+)>/gi))if(+match[1]<1||+match[1]>refs.length)throw Error("第 "+(i+1)+" 段缺少 "+match[0]);
+      parts.push({start,end,clip:clip?.assetId,prompt,refs,strict,join:!!(row.join??row.continue_previous??true)});
+    }
+    const order=new Map(clips.map((c,i)=>[c.assetId,i]));
+    parts.sort((a,b)=>(order.get(a.clip)||0)-(order.get(b.clip)||0)||a.start-b.start);
+    for(const c of clips)if(!parts.some(s=>s.clip===c.assetId))throw Error("提示词文件没有匹配到 "+c.name);
+    for(const [i,s] of parts.entries()){
+      const prev=parts[i-1];
+      if(prev&&prev.clip===s.clip&&s.start<prev.end-.001)throw Error("同一视频的切点重叠，请检查第 "+(i+1)+" 段");
+    }
+    parts[0].join=false;
+    return {parts,fresh,short:Number(data.refs?.short??data.refs?.short_edge),global:data.global_prompt??data.prompt};
+  }
+  async function editSwapResult(node){
+    const project=currentProjectId,base=state.settings.comfy.baseUrl;
+    const media=state.nodes.filter(n=>n.kind==="video"&&n.assetId);
+    const linked=new Set(state.edges.filter(e=>e.from===node.id).map(e=>e.to));
+    const task=n=>/^([^/\\]+_\d{10})_\d{8}_\d{6}\.mp4$/i.exec(n.sourceName||"")?.[1];
+    const bases=media.filter(n=>task(n)&&!n.swapOutput?.single)
+      .reverse().sort((a,b)=>Number(linked.has(b.id))-Number(linked.has(a.id)));
+    if(!bases.length)return toast("请保留整批生成的原成片节点，单段结果只能用来替换");
+    const d=document.createElement("dialog");d.className="swap-editor";
+    d.innerHTML=`<header><strong>片段替换与重新合成</strong><button data-close>关闭</button></header>
+      <div class="swap-tools swap-mode"><label>原成片 <select data-base style="max-width:60vw"></select></label><button data-read>读取片段</button></div>
+      <div class="swap-strip"></div>
+      <main hidden><section><strong data-title></strong><video controls playsinline></video>
+      <div class="swap-tools"><button data-run>编辑并重跑本段</button><button data-undo>还原本段</button></div></section>
+      <section><strong>候选片段</strong><video controls playsinline></video>
+      <div class="swap-tools swap-mode"><select data-pick style="max-width:100%;min-width:0;flex:1"></select><button data-apply>替换本段</button></div></section></main>
+      <small>沿用原成片音轨。请选择同尺寸、同编码和相同时长的 H3 单段结果。替换后请检查下一段的衔接。</small>
+      <footer><span data-status role="status"></span><button class="primary" data-join disabled>重新合成完整视频</button></footer>`;
+    const q=s=>d.querySelector(s),[left,right]=d.querySelectorAll("video");
+    const status=t=>q("[data-status]").textContent=t;
+    const sel=q("[data-base]"),pick=q("[data-pick]"),join=q("[data-join]"),strip=q(".swap-strip");
+    for(const n of bases)sel.add(new Option((linked.has(n.id)?"本节点 · ":"")+n.sourceName,n.id));
+    let parts=[],current=0,root,master,epoch=0,token=0,controller;
+    const alive=()=>d.open&&project===currentProjectId&&getNode(node.id)===node&&base===state.settings.comfy.baseUrl;
+    function reset(){
+      controller?.abort();epoch++;token++;
+      for(const v of [left,right]){v.pause();v.removeAttribute("src");v.load();}
+      for(const part of parts)URL.revokeObjectURL(part.url);
+      parts=[];master=null;strip.replaceChildren();q("main").hidden=true;join.disabled=true;
+    }
+    function preview(){
+      const n=getNode(pick.value),id=++token;
+      right.pause();right.removeAttribute("src");right.load();q("[data-apply]").disabled=true;
+      if(!n)return;
+      assetUrl(n.assetId).then(url=>{if(id===token&&alive()&&url){right.src=url;q("[data-apply]").disabled=false;}});
+    }
+    function draw(i){
+      current=i;const p=parts[i];left.src=p.alt?.url||p.url;
+      q("[data-title]").textContent="第 "+(i+1)+" 段 · "+(p.alt?"已替换":"原片段");
+      q("[data-undo]").disabled=!p.alt;
+      strip.replaceChildren();pick.replaceChildren();
+      parts.forEach((part,j)=>{
+        const b=document.createElement("button");b.textContent="第 "+(j+1)+" 段"+(part.alt?" ✓":"");
+        b.classList.toggle("on",j===i);b.onclick=()=>draw(j);strip.append(b);
+      });
+      const candidates=media.filter(n=>n!==root&&n!==node&&(!n.swapOutput||n.swapOutput.single)).reverse();
+      const rank=n=>n.swapOutput?.index===i+1?(linked.has(n.id)?2:1):0;
+      for(const n of candidates.sort((a,b)=>rank(b)-rank(a))){
+        pick.add(new Option((n.swapOutput?.single?"第 "+n.swapOutput.index+" 段 · ":"")+(n.titleEdited?n.title:n.sourceName||n.title),n.id));
+      }
+      if(p.alt)pick.value=p.alt.id;
+      preview();join.disabled=!parts.some(x=>x.alt);
+      status("共 "+parts.length+" 段 · 已替换 "+parts.filter(x=>x.alt).length+" 段");
+    }
+    async function read(){
+      reset();const serial=epoch;controller=new AbortController();
+      root=getNode(sel.value);status("正在读取原成片…");
+      try{
+        const {Input,BlobSource,ALL_FORMATS}=await import("./vendor/mediabunny.min.mjs");
+        async function length(blob){
+          const input=new Input({source:new BlobSource(blob),formats:ALL_FORMATS});
+          try{return await (await input.getPrimaryVideoTrack()).computeDuration();}finally{input.dispose();}
+        }
+        const rec=await assetGet(root.assetId),seconds=await length(rec.blob);
+        if(!alive()||serial!==epoch)return;
+        master=rec.blob;
+        let sum=0;
+        const count=root.swapOutput?.count;
+        for(let i=1;i<=500&&(count?i<=count:sum<seconds-.05);i++){
+          status("正在读取第 "+i+" 段…");
+          const url=comfyEndpoint("view",{type:"output",subfolder:"dogking_concat/"+task(root),filename:"seg_"+String(i).padStart(4,"0")+".mp4"},base);
+          const res=await fetch(url,{headers:comfyHeaders(base),signal:controller.signal});
+          if(!res.ok)throw Error("无法读取第 "+i+" 段，请连接原 ComfyUI 并确认已保留片段");
+          const blob=await res.blob();sum+=await length(blob);
+          if(!alive()||serial!==epoch)return;
+          parts.push({blob,url:URL.createObjectURL(blob)});
+        }
+        if(!parts.length||Math.abs(sum-seconds)>.05)throw Error("片段与原成片时长不一致");
+        q("main").hidden=false;
+        const saved=root.swapOutput?.choices||{};
+        for(const [i,id] of Object.entries(saved)){
+          const n=media.find(x=>x.assetId===id);
+          if(n&&parts[i]){
+            const rec=await assetGet(id),url=await assetUrl(id);
+            if(!alive()||serial!==epoch)return;
+            if(rec?.blob&&url)parts[i].alt={id:n.id,assetId:id,blob:rec.blob,url};
+          }
+        }
+        draw(Math.min(parts.length-1,Math.max(0,(node.swapPlan?.current||1)-1)));
+      }catch(e){if(serial===epoch){reset();status(e.message);}}
+    }
+    function remember(){
+      root.swapOutput={single:false,count:parts.length,choices:Object.fromEntries(parts.flatMap((p,i)=>p.alt?[[i,p.alt.assetId]]:[]))};
+      saveNow();
+    }
+    pick.onchange=preview;
+    q("[data-apply]").onclick=async()=>{
+      const n=getNode(pick.value),p=parts[current],t=token;
+      if(!n||!right.videoWidth)return status("请先等待候选视频加载完成");
+      const rec=await assetGet(n.assetId);
+      if(!alive()||t!==token||!rec?.blob)return;
+      if(Math.abs(right.duration-left.duration)>.15||right.videoWidth!==left.videoWidth||right.videoHeight!==left.videoHeight)return status("尺寸或时长不匹配，请选择对应片段");
+      p.alt={id:n.id,assetId:n.assetId,blob:rec.blob,url:right.src};remember();draw(current);
+    };
+    q("[data-undo]").onclick=()=>{parts[current].alt=null;remember();draw(current);};
+    q("[data-run]").onclick=()=>{
+      if(getNode(node.pendingNodeId)?.comfyVideoJob)return status("当前任务还在运行");
+      if(!linked.has(root.id))return status("请在原生成节点上编辑分镜");
+      d.close();editSwap(node,current+1,true).catch(e=>toast(e.message));
+    };
+    join.onclick=async()=>{
+      if(join.disabled||!alive())return;
+      const serial=epoch;join.disabled=true;q("main").inert=strip.inert=sel.disabled=q("[data-read]").disabled=true;
+      status("正在拼接视频并保留原音轨…");
+      try{
+        const {joinSwap}=await import("./roughcut.mjs");
+        const blob=await joinSwap(master,parts.map(p=>({blob:p.alt?.blob||p.blob,original:p.blob})));
+        if(!alive()||serial!==epoch)return;
+        const id=uid("a"),name="H3-重新合成-"+Date.now()+".mp4";
+        if(!await assetPut(id,blob,{name,kind:"video",mime:blob.type,revision:uid("v")}))throw Error("保存失败，请检查本机存储空间");
+        if(!alive()||serial!==epoch)return;
+        const size=NODE_DEFAULTS.video,point={x:root.x+root.w+90+size.w/2,y:root.y+size.h/2};
+        while(state.nodes.some(n=>Math.abs(n.x+n.w/2-point.x)<(n.w+size.w)/2&&Math.abs(n.y+n.h/2-point.y)<(n.h+size.h)/2))point.x+=size.w+90;
+        const output=addNodeAt("video",point,{silent:true,asset:{id,name,title:name,mime:blob.type}});
+        d.close();centerOnNode(output.id);saveNow();toast("已另存新成片，原视频保留");
+      }catch(e){status(e.message);join.disabled=false;}
+      finally{q("main").inert=strip.inert=sel.disabled=q("[data-read]").disabled=false;}
+    };
+    sel.onchange=q("[data-read]").onclick=read;
+    q("[data-close]").onclick=()=>d.close();
+    d.onkeydown=e=>e.stopPropagation();d.onclose=()=>{reset();d.remove();};
+    document.body.append(d);d.showModal();await read();
+  }
+  async function editSwap(node,focus,solo=false) {
+    const source=videoUpscaleSource(node,true);
+    let clips=!node.swapSimple&&Array.isArray(node.swapPlan?.clips)?node.swapPlan.clips.slice():[];
+    const masterUrl=source?await assetUrl(source.assetId):null;
+    const v=masterUrl?await swapVideo(masterUrl):document.createElement("video");
+    v.controls=true;v.playsInline=true;
+    if(getNode(node.id)!==node)return;
+    const masterDuration=masterUrl?+v.duration.toFixed(3):0;
+    let duration=masterDuration;
+    const old=node.swapSimple&&masterDuration?{
+      auto:node.swapAuto,link:node.swapLink,mode:solo?"单段":"顺序",current:focus||1,
+      shots:simpleShots(masterDuration,presetParamsFor(node,getVideoPreset("h3-swap")).segmentSeconds)
+        .map(s=>({...s,refs:simpleRefs(node).map(r=>r.assetId)}))
+    }:clips.length||node.swapPlan?.source===source?.assetId?node.swapPlan:null;
+    const shots=old?.shots?.length&&(clips.length||masterDuration)?JSON.parse(JSON.stringify(old.shots)):masterDuration?[swapShot(duration)]:[];
+    const pics=swapImages(node).map(r=>({...r})), pending=[], urls=[];
+    const removed=new Set(), imported=new Set(Array.isArray(node.swapPlan?.importedImages)?node.swapPlan.importedImages:[]);
+    const manualIds=new Set((node.videoRefs||[]).filter(r=>!r.fromEdge&&r.kind==="image").map(r=>r.assetId));
+    for(const r of pics)if(!r.name)r.name=(await assetGet(r.assetId))?.meta?.name;
+    // 2.4.15 did not record provenance. Only collapse byte-identical, same-name
+    // copies, preferring the id actually assigned to a shot. Never unlink edges.
+    async function identical(id,file){
+      const other=pending.find(x=>x.assetId===id)?.file||(await assetGet(id))?.blob;
+      if(!other||!file||other.size!==file.size)return false;
+      const a=new Uint8Array(await other.arrayBuffer()),b=new Uint8Array(await file.arrayBuffer());
+      return a.every((v,i)=>v===b[i]);
+    }
+    if(node.swapPlan&&!node.swapPlan.importedImages){
+      const assigned=new Set(node.swapPlan.shots.flatMap(s=>s.refs));
+      const byName=new Map();
+      for(const r of pics.slice().sort((a,b)=>Number(assigned.has(b.assetId))-Number(assigned.has(a.assetId)))){
+        if(!manualIds.has(r.assetId)||!r.name)continue;
+        const same=byName.get(r.name)||[];
+        const file=same.length?(await assetGet(r.assetId))?.blob:null;
+        let duplicate=false;
+        for(const other of same)if(await identical(other.assetId,file)){
+          removed.add(r.assetId);pics.splice(pics.indexOf(r),1);
+          for(const s of shots)s.refs=s.refs.map(id=>id===r.assetId?other.assetId:id);
+          duplicate=true;break;
+        }
+        if(!duplicate){same.push(r);byName.set(r.name,same);}
+      }
+      for(const s of node.swapPlan.shots)if(s.strict)for(const id of s.refs)if(manualIds.has(id))imported.add(id);
+    }
+    function retireImports(keep=new Set()){
+      for(const id of imported){
+        if(keep.has(id))continue;
+        imported.delete(id);removed.add(id);
+        const i=pics.findIndex(r=>r.assetId===id);
+        if(i>=0){
+          if(pics[i].url)URL.revokeObjectURL(pics[i].url);
+          pics.splice(i,1);
+        }
+        const j=pending.findIndex(r=>r.assetId===id);
+        if(j>=0)pending.splice(j,1);
+      }
+    }
+    let importedText=old?.importedText;
+    function replaceText(text){
+      if(typeof text==="string")field("all").value=text;
+      else if(field("all").value===importedText)field("all").value="";
+      importedText=text;
+    }
+    let selected=0;
+    const d=document.createElement("dialog");
+    d.className="swap-editor";
+    d.innerHTML=`
+      <header><strong>分镜编辑 · H3 人物替换</strong>
+        <label title="按执行端显卡容量预留 2–3 GB">显存预算 <input data-budget type="number" min="1" max="192" step="1"> GB</label><label>成片名称　<input data-name maxlength="36" placeholder="人物替换"></label></header>
+      <div class="swap-tools swap-mode">
+        <label>输出模式 <select data-mode><option value="顺序">顺序</option><option value="单段">单段</option></select></label>
+        <label><input type="checkbox" data-auto> 整批排队</label>
+        <label>当前段 <input type="number" min="1" step="1" data-current value="1"></label>
+        <label><input type="checkbox" data-link> 续接开关</label>
+      </div>
+      <small data-modehint></small>
+      <div class="swap-tools swap-import">
+        <button data-clips>导入分段视频</button><button data-folder>片段文件夹</button>
+        <button data-json>导入分段提示词</button><button data-master hidden>切回原片</button>
+        <input hidden type="file" multiple data-clipsFiles accept="video/*">
+        <input hidden type="file" multiple webkitdirectory data-folderFiles>
+        <input hidden type="file" multiple data-jsonFiles accept=".json,image/*">
+      </div>
+      <small data-status role="status"></small>
+      <main><section><small data-cliplabel></small><div data-screen></div>
+        <input type="range" aria-label="定位切点" min="0" step="0.001">
+        <div class="swap-tools"><output></output><button data-cut>在此切开</button><button data-merge>合并到前段</button></div>
+        <div class="swap-strip"></div>
+        <div class="swap-tools"><label>每 <input data-size type="number" min="0.25" step="0.25" value="5"> 秒</label><button data-equal>自动分段</button></div>
+        <small>先分段，再写提示词。拖动进度条定位切点，左右方向键微调。</small>
+      </section><section>
+        <label>全局提示词 · 与连入的文本一起作为默认值<textarea data-all rows="3" placeholder="例如，将画面左侧穿白衣的人替换成 <Picture 1>，保留右侧人物。"></textarea></label>
+        <div class="swap-tools"><strong data-index></strong><label>结束秒 <input data-end type="number" step=".001"></label><label><input type="checkbox" data-join> 续接前段</label></div>
+        <textarea data-one rows="4" placeholder="本段留空沿用全局。填写后整段覆盖，切换镜头建议取消续接。"></textarea>
+        <div class="swap-tools"><b data-refs-label>本段参考图</b><button data-add>＋ 添加图片</button><input hidden type="file" accept="image/*" multiple></div>
+        <div class="swap-pics"></div>
+        <small>按点击顺序编号，最多 6 张。点击已选图片可取消。导入的独立选图按段生效，未指定时默认使用全部图片。编号对应 &lt;Picture 1&gt;、&lt;Picture 2&gt;。</small>
+      </section></main>
+      <footer><small>自动追加任务编号和时间，避免覆盖。原片保持不变。</small><div class="swap-tools"><button data-cancel>取消</button><button class="primary" data-save>保存分镜</button></div></footer>`;
+    const q=s=>d.querySelector(s), field=k=>q("[data-"+k+"]");
+    field("screen").append(v);
+    field("name").value=old?.name||swapCleanName(source?.name?.replace(/\.[^.]+$/,""));
+    field("budget").value=presetParamsFor(node,getVideoPreset("h3-swap")).budget;
+    field("all").value=node.text||"";
+    field("mode").value=solo||(!focus&&old?.mode==="单段")?"单段":"顺序";
+    field("auto").checked=old?.auto===true;
+    field("link").checked=old?.link!==false;
+    function syncMode(){
+      const one=field("mode").value==="单段";
+      field("current").max=Math.max(shots.length,1);
+      field("current").disabled=!shots.length;
+      field("current").value=selected+1;
+      field("auto").disabled=field("link").disabled=one;
+      field("join").disabled=one||!selected||!field("link").checked;
+      field("modehint").textContent=one?"仅生成选中的一段，单独保存，不拼接。":(field("auto").checked?"全部片段排入 ComfyUI，顺序从第 1 段开始，最后合成。":"每次点开始只跑一段，上一段保存后再点下一段，最后自动合成。")+" 续接只控制是否借用上一段末帧。";
+    }
+    for(const key of ["mode","auto","link"])field(key).onchange=syncMode;
+    field("current").onchange=()=>{if(shots.length)draw(clamp(Math.round(+field("current").value)||1,1,shots.length)-1);};
+    syncMode();
+    const range=q("input[type=range]"), strip=q(".swap-strip"), files=q("input[accept='image/*']");
+    range.max=duration;
+    const start=i=>shots[i]?.start??(i?shots[i-1].end:0);
+    const localFiles=new Map(),library=[],clipUrls=new Map();
+    let shortEdge=null,viewToken=0,importing=false;
+    function notice(text,error=false){field("status").textContent=text;field("status").style.color=error?"#ffad92":"#bdbdbd";}
+    function summary(){
+      const total=shots.reduce((sum,s,j)=>sum+s.end-start(j),0);
+      return shots.length+" 段 · "+total.toFixed(2)+" 秒 · "+shots.filter(s=>s.prompt).length+" 段有独立提示词";
+    }
+    async function loadClip(clip,time){
+      const token=++viewToken;
+      const src=clip?(clipUrls.get(clip.assetId)||await assetUrl(clip.assetId)):masterUrl;
+      if(token!==viewToken||!d.open)return;
+      if(!src)return notice("片段丢失，请重新导入",true);
+      if(v.src!==src){v.src=src;v.onloadedmetadata=()=>{if(token===viewToken){v.currentTime=time;clock();}};}
+      else v.currentTime=time;
+    }
+    const empty=()=>{
+      d.querySelector("main").hidden=true;field("save").disabled=true;
+      notice("先多选视频或导入文件夹。文件夹内只有一份 JSON 时会自动匹配。");
+    };
+    async function ingest(kind,chosen){
+      if(importing||!chosen.length)return;
+      importing=true;field("save").disabled=true;v.pause();
+      d.querySelector("main").inert=true;
+      try{
+        const videos=chosen.filter(f=>/\.(mp4|mov|webm|m4v|mkv|avi)$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,"zh-CN",{numeric:true}));
+        const json=chosen.filter(f=>/\.json$/i.test(f.name));
+        const images=chosen.filter(f=>/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name));
+        if(kind==="json"&&json.length!==1)throw Error("请选择一份 JSON，可同时选取关联图片");
+        if(kind==="clips"&&!videos.length)throw Error("未找到视频");
+        if((videos.length||json.length)&&shots.some(s=>s.prompt||s.refs.length)&&!confirm("将替换分段设置，保存分镜后才会生效。继续吗？"))return;
+        if(videos.length){
+          if(videos.length>500)throw Error("一次最多 500 个视频");
+          const next=[],staged=new Map();
+          for(const f of videos){
+            if(!d.open)return;
+            notice("正在读取 "+(next.length+1)+"/"+videos.length+" · "+f.name);
+            const assetId=uid("a"),url=URL.createObjectURL(await playableVideo(f));urls.push(url);
+            const probe=await swapVideo(url).catch(()=>{throw Error("无法预览 "+f.name+"，请转为浏览器可播放的 MP4");});
+            const seconds=+probe.duration.toFixed(3);probe.removeAttribute("src");probe.load();
+            if(seconds<.25)throw Error(f.name+" 短于 0.25 秒");
+            next.push({assetId,name:f.name,duration:seconds});staged.set(assetId,f);clipUrls.set(assetId,url);
+          }
+          for(const id of localFiles.keys()){
+            URL.revokeObjectURL(clipUrls.get(id));clipUrls.delete(id);
+          }
+          clips=next;localFiles.clear();for(const [id,f] of staged)localFiles.set(id,f);
+          shots.splice(0,shots.length,...clips.map((c,i)=>({...swapShot(c.duration),start:0,clip:c.assetId,join:i>0})));
+          library.length=0;
+          retireImports();replaceText();shortEdge=null;
+          field("name").value=swapCleanName(swapStem(clips[0].name));
+          notice(summary());draw(0);
+        }
+        if(!shots.length)throw Error("请先选择原片或导入分段视频");
+        if(images.length)library.splice(0,library.length,...images);
+        if(json.length===1){
+          const filesByName=images.length?images:library;
+          const cleanShots=shots.map(s=>({...s,refs:s.refs.filter(id=>!imported.has(id)),strict:s.strict&&!s.refs.some(id=>imported.has(id))}));
+          const result=await swapImportJSON(json[0],clips,cleanShots,masterDuration,filesByName,pics);
+          if(!d.open)return;
+          const keep=new Set(result.parts.flatMap(s=>s.refs));
+          retireImports(keep);
+          for(const r of result.fresh){
+            imported.add(r.assetId);
+            const url=URL.createObjectURL(r.file);urls.push(url);pending.push(r);
+            pics.push({name:r.file.name,assetId:r.assetId,url});
+          }
+          if(Number.isFinite(result.short))shortEdge=clamp(Math.round(result.short),0,8192);
+          replaceText(result.global);
+          shots.splice(0,shots.length,...result.parts);
+          draw(0);notice(json[0].name+" · "+summary()+" · 已匹配 "+new Set(shots.flatMap(s=>s.refs)).size+" 张图");
+        }else if(json.length>1)notice("发现多份 JSON，请点击「导入分段提示词」指定其中一份。",true);
+        else if(images.length&&clips.length){
+          const matches=clips.map(c=>swapMatch(images,c.name,true));
+          const keep=new Set(shots.filter(s=>!matches[clips.findIndex(c=>c.assetId===s.clip)]).flatMap(s=>s.refs));
+          retireImports(keep);
+          for(const [i,pic] of matches.entries())if(pic){
+            const url=URL.createObjectURL(pic),assetId=uid("a");urls.push(url);
+            imported.add(assetId);pending.push({file:pic,assetId});pics.push({assetId,url,name:pic.name});
+            for(const s of shots.filter(x=>x.clip===clips[i].assetId)){s.refs=[assetId];s.strict=true;}
+          }
+          draw(0);notice(summary()+" · 同名或同编号配图 "+matches.filter(Boolean).length+"/"+clips.length+"，请核对");
+        }
+      }catch(e){notice("导入提示 · "+e.message,true);}
+      finally{importing=false;d.querySelector("main").inert=false;field("save").disabled=!shots.length;}
+    }
+    for(const kind of ["clips","folder","json"]){
+      const input=field(kind+"Files");
+      field(kind).onclick=()=>{if(!importing)input.click();};
+      input.onchange=()=>{const chosen=Array.from(input.files);input.value="";void ingest(kind,chosen);};
+    }
+    field("master").onclick=()=>{
+      if(importing||!masterUrl||!confirm("切回原片会重置分段，是否继续？"))return;
+      retireImports();replaceText();library.length=0;clips=[];localFiles.clear();shots.splice(0,shots.length,swapShot(masterDuration));
+      duration=masterDuration;loadClip(null,0);draw(0);notice(summary());
+    };
+
+    function clock(){range.value=v.currentTime;q("output").textContent=v.currentTime.toFixed(3)+" / "+duration+" s";}
+    v.ontimeupdate=clock;clock();
+    range.oninput=()=>{v.pause();v.currentTime=+range.value;clock();};
+    range.onkeydown=e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();v.pause();v.currentTime+=(e.key==="ArrowLeft"?-1:1)/24;}};
+    function drawPics(){
+      const box=q(".swap-pics"), shot=shots[selected];
+      field("refs-label").textContent="本段参考图 · "+(shot.refs.length?shot.refs.length+" 张":shot.strict?"无图":"默认全部");
+      box.replaceChildren();
+      const chosen=shot.refs.map(id=>pics.find(p=>p.assetId===id)).filter(Boolean);
+      const ordered=pics.length>8?[...chosen,...pics.filter(p=>!chosen.includes(p))]:pics;
+      for(const r of ordered){
+        const b=document.createElement("button"),img=document.createElement("img"), pos=shot.refs.indexOf(r.assetId);
+        b.classList.toggle("on",pos>=0);b.append(img,pos>=0?"图 "+(pos+1):"选择");
+        img.loading="lazy";b.title=r.name||"参考图";
+        if(r.url)img.src=r.url;else assetUrl(r.assetId).then(u=>{if(u)img.src=u;});
+        b.onclick=()=>{if(pos>=0)shot.refs.splice(pos,1);else if(shot.refs.length<6)shot.refs.push(r.assetId);drawPics();};
+        box.append(b);
+      }
+      if(shot.refs.some(id=>!pics.some(r=>r.assetId===id))){
+        const reset=document.createElement("button");reset.textContent="图片已失效 · 清空选择";reset.onclick=()=>{shot.refs=[];drawPics();};box.append(reset);
+      }
+    }
+    files.onchange=async()=>{
+      for(const file of files.files){
+        if(!file.type.startsWith("image/"))continue;
+        let duplicate=false;
+        for(const r of pics)if(r.name===file.name&&await identical(r.assetId,file)){duplicate=true;break;}
+        if(duplicate)continue;
+        const url=URL.createObjectURL(file),assetId=uid("a");urls.push(url);
+        pending.push({file,assetId});pics.push({assetId,url,name:file.name});
+      }
+      files.value="";drawPics();
+    };
+    field("add").onclick=()=>files.click();
+    field("add").insertAdjacentHTML("afterend",'<button data-remove>移除上传图</button>');
+
+    field("remove").onclick=()=>{
+      const ids=new Set([...pending,...node.videoRefs.filter(r=>r.kind==="image"&&!r.fromEdge)].map(r=>r.assetId));
+      const candidates=pics.filter(p=>ids.has(p.assetId));
+      if(!candidates.length)return alert("连入的图片请在画布断开连线");
+      const index=window.prompt("输入要移除的图片序号（所有分段同步移除）\n"+candidates.map((p,i)=>(i+1)+" · "+(p.name||"图 "+(pics.indexOf(p)+1))).join("\n"));
+      const r=candidates[Number(index)-1];if(!r)return;
+      imported.delete(r.assetId);removed.add(r.assetId);pics.splice(pics.indexOf(r),1);
+      for(const s of shots)s.refs=s.refs.filter(id=>id!==r.assetId);
+      drawPics();
+    };
+    function draw(i,seek=true){
+      if(!shots.length)return empty();
+      d.querySelector("main").hidden=false;field("save").disabled=importing;
+      selected=i;const s=shots[i];strip.replaceChildren();
+      const clip=clips.find(c=>c.assetId===s.clip);
+      field("master").hidden=!clips.length||!masterUrl;
+      field("cliplabel").textContent=clip?.name||source?.name||"原片";
+      range.max=duration=clip?.duration??masterDuration;
+      field("equal").disabled=!!clips.length;
+      field("size").closest(".swap-tools").hidden=!!clips.length;
+      if(clip&&seek)loadClip(clip,start(i)).catch(e=>notice(e.message,true));
+      field("cut").disabled=false;
+      if(!clip&&seek)v.currentTime=start(i);
+      shots.forEach((x,j)=>{
+        const b=document.createElement("button");b.classList.toggle("on",i===j);
+        b.title=clips.find(c=>c.assetId===x.clip)?.name||"原片";
+        b.textContent=(j+1)+"　"+start(j).toFixed(2)+"–"+x.end.toFixed(2);
+        b.onclick=()=>draw(j);strip.append(b);
+      });
+      strip.scrollLeft=strip.children[i].offsetLeft-strip.children[0].offsetLeft;
+      if(seek){v.pause();clock();}
+      field("index").textContent="第 "+(i+1)+" / "+shots.length+" 段";
+      field("one").value=s.prompt;field("end").value=s.end;field("end").disabled=i===shots.length-1||shots[i+1]?.clip!==s.clip;
+      field("join").checked=!!i&&s.join;syncMode();field("merge").disabled=!i||shots[i-1]?.clip!==s.clip;
+      drawPics();
+    }
+    field("one").oninput=e=>shots[selected].prompt=e.target.value;
+    field("join").onchange=e=>shots[selected].join=e.target.checked;
+    field("end").onchange=e=>{
+      const end=+Number(e.target.value).toFixed(3);
+      if(end>=start(selected)+.25&&end<=shots[selected+1].end-.25){shots[selected].end=end;shots[selected+1].start=end;v.currentTime=end;}
+      else alert("切点须位于相邻两段之间，每段至少 0.25 秒");
+      draw(selected,false);
+    };
+    field("cut").onclick=()=>{
+      const t=+v.currentTime.toFixed(3),i=shots.findIndex((s,j)=>s.clip===shots[selected].clip&&start(j)<=t&&s.end>t);
+      if(i<0||t-start(i)<.25||shots[i].end-t<.25)return alert("切点离边界太近，请移动播放头");
+      const s=shots[i];shots.splice(i+1,0,{...swapShot(s.end,s),join:false,clip:s.clip,start:t,strict:s.strict});s.end=t;draw(i+1);
+    };
+    field("merge").onclick=()=>{
+      if(selected&&(!shots[selected].prompt||confirm("合并将沿用前段的提示词和选图，继续吗？"))){
+        shots[selected-1].end=shots[selected].end;shots.splice(selected,1);draw(selected-1);
+      }
+    };
+    field("equal").onclick=()=>{
+      const step=+field("size").value;
+      if(!(step>=.25)||duration/step>500)return alert("间隔至少 0.25 秒，最多 500 段");
+      if((shots.length>1||shots[0].prompt)&&!confirm("重新分段会清空各段提示词和选图，继续吗？"))return;
+      const first=shots[0];shots.length=0;
+      for(let t=step;t<duration-.25;t+=step)shots.push(swapShot(+t.toFixed(3),first));
+      shots.push(swapShot(duration,first));shots[0].join=false;draw(0);
+    };
+    d.onclose=()=>{v.pause();v.removeAttribute("src");v.load();urls.forEach(u=>URL.revokeObjectURL(u));d.remove();};
+    field("cancel").onclick=()=>d.close();
+    field("save").onclick=async()=>{
+      if(!field("budget").value||!field("budget").reportValidity())return;
+      field("save").disabled=true;
+      try{
+        for(const [id,file] of localFiles){
+          if(!d.open)return;
+          notice("正在保存 "+file.name);
+          if(!await assetPut(id,file,{kind:"video",name:file.name,mime:file.type}))throw Error("视频保存失败，请检查可用存储空间");
+        }
+        for(const {file,assetId} of pending.filter(r=>!removed.has(r.assetId)))if(!await assetPut(assetId,file,{kind:"image",name:file.name,mime:file.type}))throw Error("图片保存失败");
+        if(!d.open||getNode(node.id)!==node)return;
+        pushHistory();node.text=field("all").value;
+        setNodePresetParam(node,"budget",+field("budget").value);
+        if(shortEdge!==null)setNodePresetParam(node,"shortEdge",shortEdge);
+        node.swapSimple=false;
+        node.swapPlan={clips,mode:field("mode").value,current:+field("current").value,auto:field("auto").checked,link:field("link").checked,importedImages:[...imported],importedText,source:clips[0]?.assetId||source?.assetId,name:swapCleanName(field("name").value),shots};
+        node.videoRefs=node.videoRefs.filter(r=>r.fromEdge||!removed.has(r.assetId));
+        node.videoRefs.push(...pending.filter(r=>!removed.has(r.assetId)).map(({assetId,file})=>({kind:"image",assetId,name:file.name})));
+        d.close();renderAll();saveNow();
+      }catch(e){field("save").disabled=false;alert(e.message);}
+    };
+    d.addEventListener("keydown",e=>e.stopPropagation());
+    document.body.append(d);d.showModal();notice(summary());draw(clamp((focus||old?.current||1)-1,0,Math.max(0,shots.length-1)));
+  }
+  // Dogking advances its cursor per unique_id. A fresh numeric id isolates simultaneous renders.
+  function swapGraph(graph, key) {
+    graph[key]=graph["587"];delete graph["587"];
+    for(const n of Object.values(graph))for(const x of Object.values(n.inputs))
+      if(Array.isArray(x)&&x[0]==="587")x[0]=key;
+    return graph;
+  }
+  function simpleShots(seconds, interval) {
+    const total=Math.round(seconds*1000),step=Math.round(interval*1000);
+    if(!Number.isFinite(total)||total<250)throw Error("原片至少需要 0.25 秒");
+    if(!Number.isFinite(step)||step<500||step>600000)throw Error("每段时长请填写 0.5 至 600 秒");
+    const count=Math.max(1,Math.ceil((total-Math.min(499,Math.floor(step/4)))/step));
+    if(count>500)throw Error("片段超过 500 段，请调大每段时长");
+    // Keep the tail long enough for Dogking's minimum frame count.
+    return Array.from({length:count},(_,i)=>({
+      ...swapShot((i===count-1?total:Math.min((i+1)*step,total-250))/1000),
+      strict:true,join:i>0
+    }));
+  }
+  function simpleRefs(node){
+    const imported=new Set(node.swapPlan?.importedImages||[]);
+    return swapImages(node).filter(r=>!imported.has(r.assetId));
+  }
+  async function simpleDuration(id){
+    const url=await assetUrl(id);
+    if(!url)throw Error("原片读取失败");
+    const probe=await swapVideo(url),seconds=probe.duration;
+    probe.removeAttribute("src");probe.load();
+    return seconds;
+  }
+  function syncSimple(node,panel,source,preset){
+    const simple=node.swapSimple,locked=!!getNode(node.pendingNodeId)?.comfyVideoJob;
+    const settings=panel.querySelector(".swap-basic"),toggle=panel.querySelector("[data-simple]");
+    toggle.checked=simple;toggle.disabled=locked;
+    settings.hidden=!simple;
+    panel.querySelector(".swap-summary").hidden=simple;
+    const nav=panel.querySelector("[data-shot-nav]"),num=nav.querySelector("input");
+    function showShots(shots){
+      nav.hidden=!shots?.length;
+      if(nav.hidden)return;
+      const count=shots.length;
+      num.max=count;
+      const savedFocus=simple?null:node.swapPlan?.current;
+      if(nav.savedFocus!==savedFocus){nav.savedFocus=savedFocus;num.value=savedFocus||1;}
+      num.value=clamp(+num.value||1,1,count);
+      function refresh(){
+        const i=clamp(Math.round(+num.value)||1,1,count)-1;
+        num.value=i+1;
+        const start=shots[i].start??shots[i-1]?.end??0;
+        nav.querySelector("span").textContent="/ "+count+" 段 · "+start.toFixed(2)+"–"+shots[i].end.toFixed(2)+" 秒";
+        nav.querySelector("[data-solo]").textContent="↻ 仅生成第 "+(i+1)+" 段";
+      }
+      num.onchange=refresh;refresh();
+      for(const c of nav.querySelectorAll("button,input"))c.disabled=locked;
+      for(const b of nav.querySelectorAll("button"))b.onclick=e=>{
+        e.stopPropagation();
+        if(getNode(node.pendingNodeId)?.comfyVideoJob)return;
+        refresh();editSwap(node,+num.value,b.hasAttribute("data-solo")).catch(err=>toast(err.message));
+      };
+    }
+    if(!simple){showShots(node.swapPlan?.shots);return;}
+    nav.hidden=true;
+    const pp=presetParamsFor(node,preset),field=k=>panel.querySelector("[data-basic-"+k+"]");
+    const step=field("seconds"),budget=field("budget"),auto=field("auto"),link=field("link"),input=field("files");
+    for(const control of [step,budget,auto,link,input])control.disabled=locked;
+    if(document.activeElement!==step)step.value=pp.segmentSeconds;
+    if(document.activeElement!==budget)budget.value=pp.budget;
+    auto.checked=node.swapAuto;link.checked=node.swapLink&&+pp.overlap>0;
+    const summary=field("length");
+    function describe(){
+      if(!source){summary.textContent="请上传或连入一条原视频";return;}
+      if(!settings.seconds)return;
+      try{const shots=simpleShots(settings.seconds,+step.value);showShots(shots);
+        summary.textContent=settings.seconds.toFixed(2)+" 秒 · "+shots.length+" 段 · "+(auto.checked?"整批排队，最后合成":"手动逐段，最后合成");}
+      catch(e){summary.textContent=e.message;}
+    }
+    if(settings.clipId!==source?.assetId){
+      settings.clipId=source?.assetId;settings.seconds=null;
+      if(source){
+        summary.textContent="读取原片时长…";
+        simpleDuration(source.assetId).then(t=>{
+          if(settings.clipId===source.assetId){settings.seconds=t;describe();}
+        }).catch(e=>{if(settings.clipId===source.assetId)summary.textContent=e.message;});
+      }
+    }
+    describe();
+    step.oninput=describe;
+    for(const [control,key] of [[step,"segmentSeconds"],[budget,"budget"]]){
+      control.onchange=()=>{
+        if(!control.checkValidity()){control.value=pp[key];toast("请检查数值范围");}
+        else setNodePresetParam(node,key,+control.value);
+        describe();
+      };
+    }
+    auto.onchange=()=>{node.swapBatchPref=node.swapAuto=auto.checked;renderNodes();saveSoon();};
+    link.onchange=()=>{node.swapLink=link.checked;if(link.checked&&!+pp.overlap)setNodePresetParam(node,"overlap","5");renderNodes();saveSoon();};
+    const pics=field("images"),refs=simpleRefs(node);
+    const signature=JSON.stringify([locked,...refs.map(r=>r.assetId)]);
+    if(pics.dataset.key!==signature){
+      pics.dataset.key=signature;pics.replaceChildren();
+      refs.forEach(({assetId},i)=>{
+        const manual=node.videoRefs.some(r=>r.assetId===assetId&&!r.fromEdge);
+        const tile=document.createElement("button"),img=document.createElement("img");
+        tile.type="button";tile.disabled=locked||!manual;
+        tile.title=manual?"点击移除图 "+(i+1):"连入图片，断开连线可移除";
+        tile.append(img,"图 "+(i+1)+(manual?" ×":""));
+        assetUrl(assetId).then(url=>{if(url)img.src=url;});
+        tile.onclick=()=>{pushHistory();node.videoRefs=node.videoRefs.filter(r=>r.assetId!==assetId||r.fromEdge);renderNodes();saveSoon();};
+        pics.append(tile);
+      });
+    }
+    input.onchange=async()=>{
+      try{
+        const list=Array.from(input.files).filter(f=>f.type.startsWith("image/"));
+        if(list.length+refs.length>6)return toast("简单模式最多使用 6 张参考图");
+        if(list.length)await addVideoReferences(node,"image",list);
+      }catch(e){toast(e.message);}
+      finally{input.value="";}
+    };
+  }
+  async function prepareSwap(node,graph,source,prompt,pp) {
+    const simple=node.swapSimple;
+    const refs=(simple?simpleRefs(node):swapImages(node)).map(r=>r.assetId);
+    if(simple&&refs.length>6)throw Error("简单模式最多使用 6 张参考图");
+    const plan=simple?{source:source.assetId,auto:node.swapAuto,link:node.swapLink,
+      name:swapStem(source.name)||"人物替换",shots:simpleShots(await simpleDuration(source.assetId),pp.segmentSeconds)}:node.swapPlan;
+    if(simple)for(const shot of plan.shots)shot.refs=refs;
+    if(!plan||plan.source!==source.assetId||!plan.shots?.length)throw Error("请先打开分镜编辑，确认原片和分段后保存");
+    const shots=JSON.parse(JSON.stringify(plan.shots));
+    const single=plan.mode==="单段",current=single?clamp(Math.trunc(plan.current)||1,1,shots.length):1;
+    const clips=plan.clips||[],videos=new Set(clips.length?clips.map(c=>c.assetId):[source.assetId]);
+    if(!simple&&!clips.length){
+    const url=await assetUrl(source.assetId);
+    if(!url)throw Error("原片读取失败");
+    const probe=await swapVideo(url);
+    const duration=probe.duration;
+    probe.removeAttribute("src");probe.load();
+    if(shots.at(-1).end>duration+.01)throw Error("原片时长已变化，请重新编辑分镜");
+    }
+    if(!refs.length&&shots.some(s=>!s.strict))throw Error("请添加人物参考图");
+    const used=new Set();
+    let start=0;
+    const segments=shots.map((s,i)=>{
+      start=s.start??start;
+      const clip=clips.find(c=>c.assetId===s.clip);
+      if(clips.length&&(!clip||s.end>clip.duration+.01))throw Error("第 "+(i+1)+" 段片段缺失或时间超限");
+      const ids=(s.strict||s.refs.length)?s.refs:refs;
+      if(ids.length>6||ids.some(id=>!refs.includes(id)))throw Error("第 "+(i+1)+" 段请重新选择 1–6 张参考图");
+      if(!Number.isFinite(start)||start<0||!Number.isFinite(s.end)||s.end-start<.2499)throw Error("请检查第 "+(i+1)+" 段切点");
+      const text=s.prompt.trim()||prompt.trim();
+      if(!text&&(!single||i+1===current))throw Error("第 "+(i+1)+" 段缺少提示词，请填全局或分段提示词");
+      for(const m of text.matchAll(/<Picture\s+(\d+)>/gi))if(+m[1]<1||+m[1]>ids.length)throw Error("第 "+(i+1)+" 段没有对应的 "+m[0]);
+      ids.forEach(id=>used.add(id));
+      const part={start,end:s.end,prompt:s.prompt.trim(),images:ids,strict_refs:true};
+      if(clip){part.video=clip.assetId;part.name=clip.name;}
+      start=s.end;return part;
+    });
+    if(!Number.isInteger(pp.budget)||!Number.isInteger(pp.shortEdge))throw Error("显存预算和参考图短边需要整数");
+    const key=String(1000000000+crypto.getRandomValues(new Uint32Array(1))[0]);
+    graph["514"].inputs.value=swapCleanName(plan.name)+"_"+key;
+    const paths=new Map(), server=state.settings.comfy.baseUrl;
+    for(const id of [...videos,...used]){
+      const rec=await assetGet(id),video=videos.has(id);
+      if(!rec?.blob?.size)throw Error("素材读取失败，请检查原片和参考图");
+      const ext=rec.meta?.name?.match(/\.[a-z0-9]{2,5}$/i)?.[0]||"."+(rec.blob.type.split("/")[1]?.split(";")[0]||(video?"mp4":"png"));
+      const label=video?(clips.length?"片段 "+(paths.size+1)+"/"+clips.length:"原视频"):"参考图 "+(paths.size-videos.size+1);
+      setNodeStatus(node,"正在上传"+label+"…","");
+      if(server!==state.settings.comfy.baseUrl||getNode(node.id)!==node)throw Error("画布或服务地址已改变，请重新生成");
+      paths.set(id,await uploadAssetToComfy(rec.blob,"swap_"+key+"_"+paths.size+ext,label));
+    }
+    for(const s of segments){s.images=s.images.map(id=>paths.get(id));if(s.video)s.video=paths.get(s.video);}
+    const split=graph["587"].inputs;
+    Object.assign(split,{视频路径:clips.length?"":paths.get(source.assetId),分段视频数据:JSON.stringify({videos:clips.map(c=>({name:c.name,path:paths.get(c.assetId),duration:c.duration}))}),分段数据:JSON.stringify({segments}),全局提示词:prompt,
+      参考图数据:JSON.stringify({short:pp.shortEdge,images:[]}),续接帧数:+pp.overlap,续接开关:false});
+    swapGraph(graph,key);
+    split.输出模式=single?"单段":"顺序";
+    split.当前段=current;
+    // Only Canvas drives the queue. Never enable the Dogking frontend auto-enqueue hook.
+    split.自动连续=false;
+    return {key,index:current,single,manual:!single&&!plan.auto,joins:shots.map((s,i)=>plan.link!==false&&!!i&&!!s.join&&+pp.overlap>0)};
+
+  }
+  function swapRequestId(){
+    const bytes=crypto.getRandomValues(new Uint8Array(16));
+    bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+    return [...bytes].map((v,i)=>([4,6,8,10].includes(i)?"-":"")+v.toString(16).padStart(2,"0")).join("");
+  }
+  async function submitSwap(graph,clientId,id,base,signal){
+    try{
+      const r=await comfyJson("prompt",{method:"POST",body:JSON.stringify({prompt:graph,client_id:clientId,prompt_id:id}),signal},base);
+      if(r.prompt_id||r.node_errors)return r;
+    }catch(e){
+      if((e.httpStatus>=400&&e.httpStatus<500)||signal.aborted&&signal.reason?.name!=="TimeoutError")throw e;
+    }
+    // A lost acknowledgement is not proof of failure. Poll history and queue only.
+    toast("提交回执未确认，正在核对原任务，不会自动重发");
+    return {prompt_id:id,uncertain:true};
+  }
+  // Queue only from the live submission. A restored watch must never replay POSTs.
+  async function queueSwap(watch){
+    const {job,workflow}=watch,b=job.swap;
+    if(!workflow||!b||b.single||b.manual||b.index!==1||b.uncertain||!Array.isArray(b.queue)||b.queue.length)return;
+    const graph=JSON.parse(JSON.stringify(workflow));
+    for(let i=2;i<=b.joins.length;i++){
+      if(!watch.isCurrent()||state.settings.comfy.baseUrl!==job.baseUrl)return;
+      Object.assign(graph[b.key].inputs,{当前段:i,续接开关:b.joins[i-1]});
+      const item={id:swapRequestId(),clientId:uid("video")};
+      b.queue.push(item);saveNow();
+      try{
+        const r=await submitSwap(graph,item.clientId,item.id,job.baseUrl,comfyVideoRequestSignal(watch,60000));
+        if(!watch.isCurrent())return;
+        if(Object.keys(r.node_errors||{}).length||!/^[A-Za-z0-9_-]{1,128}$/.test(r.prompt_id||""))throw Error("未确认");
+        item.id=r.prompt_id;saveNow();
+        if(r.uncertain)return;
+        updateComfyVideoStatus(watch,"已排队 "+i+"/"+b.joins.length+" 段","");
+      }catch(e){
+        if(!watch.isCurrent())return;
+        if(e.httpStatus>=400&&e.httpStatus<500)b.queue.pop();
+        b.manual=true;saveNow();
+        toast("第 "+i+" 段排队异常，已暂停后续提交，请核对队列");return;
+      }
+    }
+  }
+  async function advanceSwap(watch,entry) {
+    const {job,result}=watch,b=job.swap, next=b.index+1;
+    const fail=message=>finishComfyVideoJob(watch,"人物替换 · "+message,"error");
+    if(entry.outputs?.[b.key]?.dogking_index?.[0]!==b.index||!entry.outputs?.["512"]?.dogking_badge?.length)
+      return fail("未确认第 "+b.index+" 段保存成功，已停止续跑");
+    const graph=watch.workflow||entry.prompt?.[2];
+    if(!graph||graph[b.key]?.class_type!=="DogkingVideoSplit"||graph["512"]?.class_type!=="DogkingVideoConcat"||
+        !graph["514"]?.inputs.value?.endsWith("_"+b.key)||graph[b.key].inputs.当前段!==b.index)
+      return fail("无法核对原任务，请检查 ComfyUI 历史");
+    if(!watch.workflow){
+      const expected=swapGraph(JSON.parse(getVideoPreset("h3-swap").workflowJson),b.key);
+      if(Object.keys(graph).length!==Object.keys(expected).length ||
+        Object.keys(expected).some(id=>graph[id]?.class_type!==expected[id].class_type))
+        return fail("任务模板与当前画布不一致，请重新生成");
+    }
+    const queued=b.queue?.[next-2];
+    if(!queued&&!watch.workflow&&!b.manual&&!b.sending&&!confirm("恢复人物替换任务，继续提交第 "+next+" 段及剩余片段？"))return fail("已取消继续提交");
+    if(!queued&&b.manual&&!b.sending){
+      stopProgressWatch(job.id,null);
+      b.waiting=true;
+      result.showProgress=false;
+      const src=getNode(job.sourceId);
+      if(src)src.showProgress=false;
+      updateComfyVideoStatus(watch,"已保存，请点击「开始第 "+next+"/"+b.joins.length+" 段」","");
+      const go=await new Promise(resolve=>{
+        const cancel=()=>resolve(false);
+        watch.controller.signal.addEventListener("abort",cancel,{once:true});
+        watch.nextShot=()=>{
+          if(!b.waiting)return;
+          b.waiting=false;
+          watch.nextShot=null;
+          watch.controller.signal.removeEventListener("abort",cancel);
+          resolve(true);
+        };
+        renderNodes();saveNow();
+      });
+      if(!go||!watch.isCurrent())return;
+    }
+    const clientId=queued?.clientId||uid("video");
+    try{
+      graph[b.key].inputs.当前段=next;
+      graph[b.key].inputs.续接开关=b.joins[next-1];
+      updateComfyVideoStatus(watch,"上一段已保存，正在提交下一段","");
+      const existing=queued?.id||b.sending;
+      b.sending=existing||swapRequestId();
+      renderNodes();saveNow();
+      const r=existing?{prompt_id:existing}:await submitSwap(graph,clientId,b.sending,job.baseUrl,comfyVideoRequestSignal(watch,60000));
+      if(!watch.isCurrent())return;
+      if(!/^[A-Za-z0-9_-]{1,128}$/.test(r.prompt_id||"")||Object.keys(r.node_errors||{}).length)throw Error("未确认排队成功，请检查 ComfyUI");
+      stopWatchingComfyVideo(job.id);
+      result.comfyVideoJob={...job,id:r.prompt_id,clientId,swap:{...b,index:next,waiting:false,sending:null}};
+      result.lastPromptId=r.prompt_id;result.lastClientId=clientId;
+      const src=getNode(job.sourceId);
+      if(src?.pendingNodeId===result.id)src.lastPromptId=r.prompt_id;
+      startComfyVideoJob(result,graph);
+    }catch(e){if(watch.isCurrent())fail("第 "+next+" 段提交未确认，请检查队列。"+e.message);}
+  }
   function syncVideoQuick(node, el) {
     const vq = el.querySelector(".video-quick"); if (!vq) return;
     const preset = getPresetForNode(node);
     const show = !!(node.generator && node.kind === "video" && node.usePreset !== false && preset && preset.kind === "video");
     vq.classList.toggle("hidden", !show);
-    if (!show) return;
+    if (!show) {el.querySelector(".swap-launch")?.classList.add("hidden");return;}
     const ark = isArkVideoNode(node);
     const upscale = !!preset.inputVideoNode;
     const source = upscale ? videoUpscaleSource(node) : null;
+    const panel=el.querySelector(".swap-launch");
+    if(panel)panel.classList.toggle("hidden",preset.id!=="h3-swap");
+    if(panel&&preset.id==="h3-swap"){
+      const toggle=panel.querySelector("[data-simple]");
+      toggle.onchange=()=>{
+        if(!toggle.checked&&(!node.swapPlan||!node.swapPlan.clips?.length)){toggle.checked=true;panel.querySelector("button").click();return;}
+        pushHistory();node.swapSimple=toggle.checked;renderNodes();saveSoon();
+      };
+      syncSimple(node,panel,source,preset);
+      panel.querySelector("[data-rejoin]").onclick=e=>{e.stopPropagation();editSwapResult(node).catch(err=>toast(err.message));};
+      panel.querySelector("button").onclick=e=>{e.stopPropagation();
+        if(getNode(node.pendingNodeId)?.comfyVideoJob)return toast("本轮分镜已锁定，停止任务后可修改");
+        editSwap(node).catch(err=>toast(err.message));};
+      const plan=node.swapPlan;
+      panel.querySelector(".swap-summary").textContent=(plan&&plan.source===source?.assetId?plan.name+" · "+plan.shots.length+" 段":"导入片段或设置切点")+" · "+swapImages(node).length+" 张图";
+    }
     const sourceLabel = vq.querySelector("[data-upscale-source]");
     sourceLabel.closest(".vq-row").classList.toggle("hidden", !upscale);
     sourceLabel.textContent = source?.name || "未选择视频";
@@ -4154,7 +5121,7 @@
   function syncNodeContent(node, el) {
     if (isMedia(node)) {
       const videoUpscale = isVideoUpscaleNode(node);
-      el.classList.toggle("video-upscale", videoUpscale);
+      el.classList.toggle("video-upscale", videoUpscale&&!(node.presetId==="h3-swap"&&node.swapSimple));
       el.classList.toggle("generating", !!node.generating);
       const title = el.querySelector(".node-title"), caption = el.querySelector(".node-caption");
       const badge = el.querySelector(".node-badge"), status = el.querySelector(".node-status");
@@ -4279,12 +5246,13 @@
       if (captureBtn) captureBtn.classList.toggle("hidden", !canCaptureVideoFrame(node));
       const pn = node.pendingNodeId ? getNode(node.pendingNodeId) : null;
       const isGenerating = !!(pn && pn.generating);
+      const waiting=pn?.comfyVideoJob?.swap?.waiting?pn.comfyVideoJob.swap:null;
       const arkPending = isArkTaskPending(node);
       const telaPending = isTelaTaskPending(node);
       if (stopBtn) stopBtn.classList.toggle("hidden", !isGenerating || arkPending || telaPending);
       if (runBtn) {
-        runBtn.textContent = videoUpscale ? "开始超分" : "生成";
-        runBtn.classList.toggle("hidden", isGenerating || arkPending || telaPending || arkSubmitting.has(node.id) || telaSubmitting.has(node.id));
+        runBtn.textContent = waiting ? "开始第 "+(waiting.index+1)+"/"+waiting.joins.length+" 段" : node.presetId==="h3-swap" ? (node.swapSimple?(node.swapAuto?"全部生成":"开始第 1 段"):node.swapPlan?.mode==="单段"?"生成第 "+node.swapPlan.current+" 段":node.swapPlan?.auto?"全部生成":"开始第 1 段") : videoUpscale ? "开始超分" : "生成";
+        runBtn.classList.toggle("hidden", (isGenerating&&!waiting) || arkPending || telaPending || arkSubmitting.has(node.id) || telaSubmitting.has(node.id));
       }
       // 刷新按钮：有可接回任务、当前没在生成、且结果尚未下载成功时显示
       // 生成节点和它的结果节点都显示（用户可能在任意一边点刷新）
@@ -4328,7 +5296,7 @@
     const status = el.querySelector(".node-status");
     if (status && !node.status) {
       if (isVideoUpscaleNode(node)) {
-        status.textContent = videoUpscaleSource(node) ? "就绪 · 点击开始超分" : "上传视频或连入视频节点";
+        status.textContent = videoUpscaleSource(node) ? (node.presetId==="h3-swap"?(node.swapSimple?"就绪 · 自动分段":"就绪 · 分镜编辑后开始替换"):"就绪 · 点击开始超分") : "上传视频或连入视频节点";
       } else {
         status.textContent = prompt ? "提示词：" + prompt.replace(/\s+/g, " ") : (getPresetForNode(node)?.outpaint
           ? "就绪 · 设置扩图范围后点击生成" : "就绪 · 填写提示词后点击生成");
@@ -4819,6 +5787,26 @@
         (composer
           ? '<div class="media-mode-tabs" role="group" aria-label="生成类型">' + modeTab("image", "图片生成") + modeTab("video", "视频生成") + '</div>' +
             '<div class="media-composer"><div class="media-actions media-attachments">' + upload + loadText + '</div>' +
+            `<div class="swap-launch hidden">
+              <label><input type="checkbox" data-simple>简单模式</label>
+              <button type="button">分镜编辑</button><button type="button" data-rejoin>替换与合成</button><span class="swap-summary"></span>
+              <div data-shot-nav hidden class="swap-row" style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                <label>第 <input type="number" min="1" step="1" value="1"></label><span></span>
+                <button type="button">跳到分段编辑</button><button type="button" data-solo>单段生成</button>
+              </div>
+              <div class="swap-basic">
+                <div class="swap-row">
+                  <label>每段 <input data-basic-seconds type="number" min="0.5" max="600" step="0.001" required> 秒</label>
+                  <label>显存 <input data-basic-budget type="number" min="1" max="192" required> GB</label>
+                  <label><input type="checkbox" data-basic-link>续接</label>
+                  <label><input type="checkbox" data-basic-auto>整批排队</label>
+                </div>
+                <div class="swap-row"><label class="swap-add">＋ 参考图<input type="file" hidden accept="image/*" multiple data-basic-files></label>
+                  <span data-basic-length></span></div>
+                <div data-basic-images></div>
+                <small>全局提示词 · 所有片段共用，参考图按图 1、图 2 顺序引用</small>
+              </div>
+            </div>` +
             promptControls + actions + '</div><details class="media-quick-settings"' + (quickSettingsOpen ? ' open' : '') +
             '><summary>快捷参数</summary><div class="media-quick-fields">'
           : (visualMedia ? actions + promptControls : '')) +
@@ -4886,7 +5874,15 @@
           pushHistory(); setNodePresetParam(current, "modelSwitchValue", btn.dataset.model);
           renderNodes(); saveSoon(); toast("已切换到 " + (btn.dataset.model === "base" ? "Base" : "SFT") + " 模型");
         }
-        else if (action === "generate") runGeneration(current);
+        else if (action === "generate") {
+          const result=getNode(current.pendingNodeId),job=result?.comfyVideoJob;
+          if(job?.swap?.waiting){
+            const w=comfyVideoJobs.get(job.id);
+            if(!w?.isCurrent()||!w.nextShot)return toast("正在接回原任务，请稍候");
+            if(job.baseUrl!==state.settings.comfy.baseUrl)return toast("请切回原 ComfyUI 地址");
+            w.nextShot();
+          }else runGeneration(current);
+        }
         else if (action === "stop") stopGeneration(current);
         else if (action === "refresh") refreshGeneration(current);
         else if (action === "params") openPresetPanel(current.id);
@@ -5267,6 +6263,9 @@
     });
   }
   function renderNodes() {
+    if (state.interaction?.type === "connectDrag") cancelConnectDrag();
+    if (state.connectingFrom && !getNode(state.connectingFrom)) cancelPendingConnect();
+    if (!state.connectingFrom) hideTempEdge();
     mobileImageObserver?.disconnect();
     viewport.classList.toggle("is-empty", !state.nodes.length);
     updateCanvasClock();
@@ -5279,6 +6278,7 @@
       createNodeElement(node, openQuickSettings.has(node.id));
     });
     updateSelectionClasses(); applySearchHighlight();
+    updateEdgePositions();
     if (typeof renderMinimap === "function") renderMinimap();
   }
   function renderEdges() {
@@ -5331,7 +6331,10 @@
   function updateEdgePositions() {
     edgeVisuals.forEach(function ({ members, path, hit }) {
       const geometry = renderedEdgeGeometry(members[0]);
-      if (!geometry) return;
+      if (!geometry) {
+        path.removeAttribute("d"); hit.removeAttribute("d");
+        return;
+      }
       const d = svgD(geometry);
       path.setAttribute("d", d); hit.setAttribute("d", d);
     });
@@ -6110,7 +7113,7 @@
       }
       return;
     }
-    if (bodyIsEditing(el) || e.target.closest('.media-play, .media-actions, .media-reference-info, .media-quick-settings, .caption-tools, .caption-linked, .rb-resize, .caption-resize, [contenteditable="true"]')) {
+    if (bodyIsEditing(el) || e.target.closest('.media-play, .media-actions, .media-reference-info, .media-quick-settings, .swap-launch, .caption-tools, .caption-linked, .rb-resize, .caption-resize, [contenteditable="true"]')) {
       e.stopPropagation();
       return;
     }
@@ -6147,6 +7150,8 @@
     state.interaction = { type: "connectDrag", sourceId: first, sources: sources, sourceBox: sourceBox, groupId: groupId, pointerId: e.pointerId, sourcePort: sourcePort };
     if (sourcePort) positionOutputGuide(sourcePort, e);
     viewport.classList.add("connecting-ports");
+    // Keep receiving release events across embedded video controls and the window boundary.
+    try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
     updateTempEdge(first, screenToWorld(e.clientX, e.clientY), sourceBox);
   }
 
@@ -6380,7 +7385,9 @@
     if (state.interaction?.type !== "connectDrag") return;
     if (state.interaction.sourcePort) positionOutputGuide(state.interaction.sourcePort);
     state.interaction.targetPort?.classList.remove("connect-drop-target");
+    const pointerId = state.interaction.pointerId;
     state.interaction = null;
+    if (viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId);
     viewport.classList.remove("connecting-ports");
     hideTempEdge();
   }
@@ -6392,7 +7399,26 @@
       if (it.historyPushed) saveSoon();
     } else cancelConnectDrag();
   });
-  window.addEventListener("blur", cancelConnectDrag);
+  function resetPortPreview() {
+    cancelConnectDrag();
+    if (state.connectingFrom) { state.connectingFrom = null; state.connectingGroupId = ""; }
+    viewport.classList.remove("connecting-ports");
+    hideTempEdge();
+  }
+  window.addEventListener("blur", resetPortPreview);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) resetPortPreview(); });
+  viewport.addEventListener("lostpointercapture", e => {
+    const it = state.interaction;
+    if (e.target === viewport && it?.type === "connectDrag" && it.pointerId === e.pointerId) cancelConnectDrag();
+  });
+  window.addEventListener("pointerdown", e => {
+    const it = state.interaction;
+    if (it?.type === "connectDrag" && (e.pointerId === it.pointerId || e.pointerType === "mouse")) cancelConnectDrag();
+  }, true);
+  window.addEventListener("pointermove", e => {
+    const it = state.interaction;
+    if (it?.type === "connectDrag" && e.pointerId === it.pointerId && e.pointerType === "mouse" && !(e.buttons & 1)) cancelConnectDrag();
+  }, true);
   viewport.addEventListener("wheel", function (e) {
     if (e.target.closest(".inspector")) return;
     if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -6885,7 +7911,7 @@
     e.preventDefault(); e.stopPropagation();
     const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (!file) return;
     const node = getNode(e.currentTarget.dataset.id); if (!node || !isMedia(node)) return;
-    if (isVideoUpscaleNode(node) && !file.type.startsWith("video/")) { toast("H3 视频超分请选择视频文件"); return; }
+    if (isVideoUpscaleNode(node) && !file.type.startsWith("video/")) { toast("请选择视频文件"); return; }
     if (file.name.toLowerCase().endsWith(".txt")) {
       file.text().then(function (text) { pushHistory(); node.text = text.slice(0, 4000); renderNodes(); saveSoon(); }); return;
     }
@@ -6914,7 +7940,7 @@
     if (!isMediaFile(file)) { toast("请选择图片、视频或音频文件"); return; }
     const kind = fileKind(file);
     if (isArkImageNode(node) && kind !== "image") { toast("Seedream 参考素材请选择图片"); return; }
-    if (isVideoUpscaleNode(node) && kind !== "video") { toast("H3 视频超分请选择视频文件"); return; }
+    if (isVideoUpscaleNode(node) && kind !== "video") { toast("请选择视频文件"); return; }
     pushHistory(); setNodeAsset(node, file, kind, file.name, file.type).then(function () { renderNodes(); saveSoon(); toast("素材已加载"); })
       .catch(function (err) { toast("素材加载失败：" + err.message); });
   });
@@ -6959,7 +7985,7 @@
     }
     const max = kind === "image" ? 9 : 3;
     const refs = node.videoRefs || (node.videoRefs = []);
-    const existing = ark ? arkReferences(node) : refs;
+    const existing = ark ? arkReferences(node) : (node.presetId==="h3-swap"&&node.swapSimple?simpleRefs(node):refs);
     const room = max - existing.filter(function (r) { return r.kind === kind; }).length;
     if (ark && room <= 0) { toast("该类型参考素材已达到 " + max + " 个"); return; }
     let added = 0;
@@ -11350,7 +12376,7 @@
       }
       if (typeof data.image !== "string" || !data.image) return;
       const inferredPass = samplePass || (globalSamplerStep > 0 && transitionStep > 0 ? (globalSamplerStep > transitionStep ? 2 : 1) : 0);
-      const label = (inferredPass === 1 ? "一采预览" : inferredPass === 2 ? "二采预览" : "采样预览") +
+      const label = data.tela ? "Tela 采样预览" + (watch?.job.swap?" · 第 "+watch.job.swap.index+" 段":"") : (inferredPass === 1 ? "一采预览" : inferredPass === 2 ? "二采预览" : "采样预览") +
         (data.step != null && data.total != null ? " " + data.step + "/" + data.total + " 步" : "") +
         (data.w > 0 && data.h > 0 ? " · " + data.w + "×" + data.h : "") +
         (data.avg_step_ms > 0 ? " · " + (data.avg_step_ms / 1000).toFixed(1) + " 秒/步" : "");
@@ -11368,6 +12394,11 @@
       if (activeProgress.get(promptId) !== record || (watch && !watch.isCurrent())) return;
       let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
       if (!msg || done) return;
+      if (msg.type === "mie_tela_live_preview") {
+        const x=msg.data;
+        if(x?.prompt_id!==promptId||String(x.node_id)!=="632"||!["image/jpeg","image/webp"].includes(x.mime)||typeof x.data!=="string")return;
+        showKjPreview({node_id:x.node_id,mime:x.mime,image:x.data,tela:true});return;
+      }
       if (msg.type === "kj_preview_override") { showKjPreview(msg.data); return; }
       if (!msg.data) return;
       const cur = node && getNode(node.id); if (!cur) return;
@@ -11453,6 +12484,7 @@
       id: id, sourceId: String(job.sourceId || raw.genId || ""), clientId: String(job.clientId || raw.lastClientId || ""),
       baseUrl: typeof job.baseUrl === "string" ? job.baseUrl : "", nodeCount: num(job.nodeCount, 0),
       transitionStep: num(job.transitionStep, 0),
+      swap: /^\d{10}$/.test(job.swap?.key) && Array.isArray(job.swap.joins) && Number.isInteger(job.swap.index) ? job.swap : null,
       outputNodeId: typeof job.outputNodeId === "string" ? job.outputNodeId : ""
     };
   }
@@ -11569,7 +12601,7 @@
     result.generating = true;
     const source = getNode(job.sourceId);
     if (source) source.pendingNodeId = result.id;
-    upsertGenerationHistory(project, "comfy:" + job.id, source, result, "pending");
+    upsertGenerationHistory(project, "comfy:" + (job.swap?.first||job.id), source, result, "pending");
     updateComfyVideoStatus(watch, "等待 ComfyUI 视频 · 自动接收进度", "");
     if (!workflow && job.transitionStep) workflow = {
       "329": { class_type: "ModelPreviewOverrideKJ" },
@@ -11578,10 +12610,12 @@
     watch.workflow = workflow;
     if (sharedCanvas || job.baseUrl === state.settings.comfy.baseUrl) startProgressWatch(job.id, result, job.clientId, workflow, prepared, watch);
     renderNodes(); saveNow();
-    followComfyVideoJob(watch);
+    queueSwap(watch).finally(()=>{if(watch.isCurrent())followComfyVideoJob(watch);});
   }
   function updateComfyVideoStatus(watch, text, type, transfer) {
     if (!watch.isCurrent()) return;
+    const batch=watch.job.swap;
+    if(batch)text="第 "+batch.index+"/"+batch.joins.length+" 段 · "+text;
     const source = getNode(watch.job.sourceId);
     const nodes = source?.pendingNodeId === watch.result.id ? [watch.result, source] : [watch.result];
     for (const node of nodes) {
@@ -11593,13 +12627,18 @@
   function finishComfyVideoJob(watch, text, tone, historyStatus = tone === "done" ? "done" : "error") {
     const { job, result } = watch;
     updateComfyVideoStatus(watch, text, tone);
+    if(historyStatus==="error"&&job.swap?.queue?.length&&job.baseUrl===state.settings.comfy.baseUrl){
+      const ids=job.swap.queue.slice(job.swap.index-1).map(x=>x.id);
+      if(ids.length)comfyJson("queue",{method:"POST",body:JSON.stringify({delete:ids})},job.baseUrl)
+        .catch(()=>toast("剩余片段取消未确认，请检查 ComfyUI 队列"));
+    }
     result.comfyVideoJob = null;
     result.generating = false; result.showProgress = false;
     const source = getNode(job.sourceId);
     if (source?.pendingNodeId === result.id) {
       source.pendingNodeId = ""; source.generating = false; source.showProgress = false;
     }
-    upsertGenerationHistory(watch.projectId, "comfy:" + job.id, source, result, historyStatus);
+    upsertGenerationHistory(watch.projectId, "comfy:" + (job.swap?.first||job.id), source, result, historyStatus);
     renderAll(); saveNow(); toast(text);
   }
   async function stopComfyVideoJob(result) {
@@ -11612,10 +12651,10 @@
     result.status = "已停止";
     saveNow();
     stopWatchingComfyVideo(job.id);
-    if (!sameServer) return;
+    if (!sameServer||job.swap?.waiting) return;
     try {
       const headers = { "Content-Type": "application/json" };
-      await comfyJson("queue", { method: "POST", headers: headers, body: JSON.stringify({ delete: [job.id] }) }, job.baseUrl);
+      await comfyJson("queue", { method: "POST", headers: headers, body: JSON.stringify({ delete: [job.id,...(job.swap?.queue||[]).slice(job.swap.index-1).map(x=>x.id)] }) }, job.baseUrl);
       if (settings !== state.settings.comfy || job.baseUrl !== settings.baseUrl) return;
       await comfyJson("interrupt", { method: "POST", headers: headers, body: JSON.stringify({ prompt_id: job.id }) }, job.baseUrl);
       toast("已通知 ComfyUI 停止该视频任务");
@@ -11727,6 +12766,7 @@
       return;
     }
     result.assetId = savedResult.assetId; result.sourceName = savedResult.sourceName; result.mime = savedResult.mime;
+    if(job.swap)result.swapOutput={single:!!job.swap.single,index:job.swap.index,count:job.swap.joins.length};
     result.title = friendlyMediaTitle(item.filename, "video");
     holdComfyPreviewForResult(result, result.assetId);
     const source = getNode(job.sourceId);
@@ -11764,6 +12804,10 @@
               if (error || status?.status_str === "error") {
                 const details = error?.[0] === "execution_interrupted" ? "生成已中断" : (error?.[1]?.exception_message || "任务执行失败");
                 finishComfyVideoJob(watch, "ComfyUI 视频：" + String(details).slice(0, 300), "error", error?.[0] === "execution_interrupted" ? "stopped" : "error");
+                return;
+              }
+              if(job.swap && !job.swap.single && (status?.completed || status?.status_str==="success") && job.swap.index<job.swap.joins.length){
+                await advanceSwap(watch,entry);
                 return;
               }
               picked = pickOutput(entry.outputs, job.outputNodeId);
@@ -11915,7 +12959,7 @@
     }
     const activePreset = usePreset ? getPresetForNode(node) : null;
     const videoSource = activePreset?.inputVideoNode ? videoUpscaleSource(node) : null;
-    if (activePreset?.inputVideoNode && !videoSource) { toast("请先上传或连入一段要超分的视频"); return; }
+    if (activePreset?.inputVideoNode && !videoSource) { toast("请上传原片，或在分镜编辑中导入片段"); return; }
     let workflow;
     try { workflow = JSON.parse(usePreset ? activePreset.workflowJson : cfg.workflowJson); }
     catch (err) { toast("工作流 JSON 格式错误：" + err.message); return; }
@@ -11947,6 +12991,7 @@
     setNodeStatus(node, "正在提交任务…", "");
     toast("已提交生成任务，正在连接 ComfyUI…");
     let preparedProgress = null;
+    let swapBatch=null;
     let submittedImage = null;
     if (trackedVideo) {
       if (comfyVideoSubmissions.has(node.id)) return;
@@ -12049,7 +13094,10 @@
         }
 
         // 遮罩类预设：涂抹图写入对应节点（局部重绘 369 / 元素移除 193）；第二图仅局部重绘
-        if (videoSource) {
+        if (preset.id==="h3-swap") {
+          swapBatch=await prepareSwap(node,workflow,videoSource,prompt,pp);
+          refSummary=" · 人物替换 "+swapBatch.joins.length+" 段";
+        } else if (videoSource) {
           setNodeStatus(node, "正在上传原视频…", "");
           const rec = await assetGet(videoSource.assetId);
           if (!rec?.blob?.size) throw new Error("原视频读取失败，请重新上传或连线");
@@ -12189,7 +13237,8 @@
       if (trackedVideo) preparedProgress = await prepareComfyVideoSocket(clientId);
       else localStorage.setItem("canvas-comfy-client-id" + relayScope, clientId);
       if (currentProjectId !== projectAtStart || getNode(node.id) !== node || state.settings.comfy.baseUrl !== submitBase) return;
-      const submitted = await comfyJson("prompt", { method: "POST", body: JSON.stringify({ prompt: workflow, client_id: clientId }) }, submitBase);
+      const submitted = swapBatch ? await submitSwap(workflow,clientId,swapRequestId(),submitBase,AbortSignal.timeout(60000)) :
+        await comfyJson("prompt", { method: "POST", body: JSON.stringify({ prompt: workflow, client_id: clientId }) }, submitBase);
       if (submitted.node_errors && Object.keys(submitted.node_errors).length) throw new Error("工作流节点报错：" + JSON.stringify(submitted.node_errors).slice(0, 180));
       if (typeof submitted.prompt_id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(submitted.prompt_id)) throw new Error("ComfyUI 未返回可接回的任务 ID");
 
@@ -12219,6 +13268,7 @@
           id: submitted.prompt_id, clientId: clientId, sourceId: gn.id, baseUrl: submitBase,
           nodeCount: Object.keys(workflow).length,
           transitionStep: h3 ? num(workflow["397"]?.inputs?.transition_step, 0) : 0,
+          swap:swapBatch?{...swapBatch,first:submitted.prompt_id,queue:[],uncertain:!!submitted.uncertain}:null,
           outputNodeId: activePreset?.outputVideoNode || ""
         };
         upsertGenerationHistory(projectAtStart, historyId, gn, pendingNode, "pending", workflowLabel);
@@ -12564,6 +13614,7 @@
       if (n.assetId) ids.add(n.assetId);
       if (n.resultAssetId) ids.add(n.resultAssetId);
       if (n.secondAssetId) ids.add(n.secondAssetId);
+      for(const c of n.swapPlan?.clips||[])ids.add(c.assetId);
       (n.videoRefs || []).forEach(function (r) { if (r && r.assetId) ids.add(r.assetId); });
     });
     return exportAssetIdsZip(ids, "画布资产", "当前画布没有可打包的资产");
