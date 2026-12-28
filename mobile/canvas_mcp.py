@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-VERSION='2.4.22'
+VERSION='2.4.23'
 BASE=Path(os.environ.get('LOCALAPPDATA',Path.home()))/'InfiniteCanvasMobilePreview'/'Pool'
 string={'type':'string'}
 job={'job_id':dict(string,description='提交时返回的任务号')}

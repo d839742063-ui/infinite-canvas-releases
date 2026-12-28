@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  p.setDefaultTimeout(4000);
  try {
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace('  if (sharedCanvas) initSharedWorkspace();',`
- window.test={simpleShots,addNodeAt,assetGet,assetPut,renderAll,getNode,normalizeNode,runGeneration,state};
+ window.test={prepareSwap,videoUpscaleSource,simpleShots,addNodeAt,assetGet,assetPut,renderAll,getNode,normalizeNode,runGeneration,state};
  uploadAssetToComfy=async (blob,name)=>name;
  prepareComfyVideoSocket=async()=>null;
  startProgressWatch=()=>{};
@@ -208,6 +208,33 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.equal(await p.inputValue('[data-mode]'),'单段');
  assert.equal(await p.locator('.swap-strip button').count(),2);
  await p.click('.swap-editor [data-cancel]');
+ await p.evaluate(async()=>{
+   const rec=await test.assetGet('clip');
+   await test.assetPut('clip2',rec.blob,{name:'second.webm'});
+   window.prevAsset=n.assetId;n.assetId=null;
+   for(const id of ['clip','clip2']){
+     test.state.nodes.push(test.normalizeNode({id:'src'+id,kind:'video',assetId:id,title:id+'.webm'}));
+     test.state.edges.push({from:'src'+id,to:n.id,id:'edge'+id});
+   }
+   test.renderAll();
+ });
+ await p.waitForFunction(()=>document.querySelector('.selected [data-basic-length]')?.textContent.includes('已连入 2 条'));
+ await p.locator('.node.selected .media-stage video').waitFor();
+ await panel.locator('button').first().click();
+ await p.waitForFunction(()=>document.querySelector('.swap-editor')?.textContent.includes('4 段'));
+ await p.click('.swap-editor [data-cancel]');
+ const multi=await p.evaluate(async()=>{
+   const g={'587':{inputs:{}},'514':{inputs:{}}};
+   await test.prepareSwap(n,g,test.videoUpscaleSource(n),n.text,{segmentSeconds:1,budget:9,shortEdge:960,overlap:5});
+   n.assetId=prevAsset;test.state.nodes.splice(-2);test.state.edges.splice(-2);test.renderAll();
+   return Object.values(g).find(x=>x.inputs.分段数据).inputs;
+ });
+ const parts=JSON.parse(multi.分段数据).segments, vids=JSON.parse(multi.分段视频数据).videos;
+ assert.deepEqual(parts.map(s=>s.start),[0,1,0,1]);
+ assert.equal(vids.length,2);
+ assert.notEqual(vids[0].path,vids[1].path);
+ assert.deepEqual(parts.map(s=>s.video),vids.flatMap(v=>[v.path,v.path]));
+ console.log('linked clips passed');
  await p.evaluate(()=>window.holdHistory=true);
  await p.locator('.node.selected button.run').click();
  await p.waitForFunction(()=>calls.length===2);

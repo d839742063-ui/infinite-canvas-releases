@@ -107,7 +107,11 @@ class MultiTest(unittest.IsolatedAsyncioTestCase):
                 await a.sleep(1)
             html=(await fetch(A,cookie=cookie))[1]
             self.assertTrue((A+"_shared/client.js").encode() in html,str(html[:125]))
-            self.assertTrue(b'2.4.22' in html)
+            self.assertTrue(b'2.4.23' in html)
+            for module in ("roughcut.mjs","vendor/mediabunny.min.mjs"):
+                status,body,*_=await fetch(A+module,cookie=cookie)
+                self.assertEqual(status,200)
+                self.assertGreater(len(body),1000)
             async def workspace(path):
                 resp=await fetch(path+"_shared/workspace",cookie=cookie)
                 self.assertEqual(resp[0],200)

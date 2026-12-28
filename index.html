@@ -1388,7 +1388,7 @@
   </div>
   <div class="cover-release">
     <button id="checkCanvasUpdates" class="btn" type="button" hidden>检查更新</button>
-    <p id="coverVersion" class="cover-version">版本 2.4.22</p>
+    <p id="coverVersion" class="cover-version">版本 2.4.23</p>
   </div>
 </section>
 
@@ -2371,9 +2371,43 @@
   function isVideoUpscaleNode(node) {
     return !!(node?.generator && node.kind === "video" && getPresetForNode(node)?.inputVideoNode);
   }
+  function linkedSwapVideos(node){
+    const seen=new Set(), list=[];
+    for(const n of incomingNodes(node.id)){
+      const assetId=n.resultAssetId||n.assetId;
+      if(n.kind!=="video"||!assetId||seen.has(assetId))continue;
+      seen.add(assetId);
+      list.push({assetId,name:n.title||n.sourceName||"片段 "+(list.length+1)});
+    }
+    return list;
+  }
+  async function readSwapClips(inputs){
+    const clips=[];
+    for(const input of inputs){
+      try{clips.push({...input,duration:+(await simpleDuration(input.assetId)).toFixed(3)});}
+      catch(e){throw Error(input.name+"："+e.message);}
+    }
+    return clips;
+  }
+  function linkedShots(clips,seconds){
+    const shots=[];
+    for(const c of clips){
+      let start=0;
+      for(const shot of simpleShots(c.duration,seconds)){
+        shots.push({...shot,clip:c.assetId,start,join:start>0});
+        start=shot.end;
+      }
+      if(shots.length>500)throw Error("超过 500 段，请调大每段时长");
+    }
+    return shots;
+  }
   function videoUpscaleSource(node,masterOnly=false) {
     if(!masterOnly&&!node.swapSimple&&node.presetId==="h3-swap"&&node.swapPlan?.clips?.length)return {...node.swapPlan.clips[0],name:node.swapPlan.clips.length+" 个片段"};
     if (node.assetId) return { assetId: node.assetId, name: node.sourceName || node.title };
+    if(node.presetId==="h3-swap"){
+      const inputs=linkedSwapVideos(node);
+      return inputs.length>1?{...inputs[0],inputs}:inputs[0]||null;
+    }
     const linked = incomingNodes(node.id).find(function (source) {
       return isMedia(source) && source.kind === "video" && (source.resultAssetId || source.assetId);
     });
@@ -4355,15 +4389,17 @@
   async function editSwap(node,focus,solo=false) {
     const source=videoUpscaleSource(node,true);
     let clips=!node.swapSimple&&Array.isArray(node.swapPlan?.clips)?node.swapPlan.clips.slice():[];
-    const masterUrl=source?await assetUrl(source.assetId):null;
+    const linked=!clips.length&&source?.inputs;
+    if(linked)clips=await readSwapClips(linked);
+    const masterUrl=source&&!linked?await assetUrl(source.assetId):null;
     const v=masterUrl?await swapVideo(masterUrl):document.createElement("video");
     v.controls=true;v.playsInline=true;
     if(getNode(node.id)!==node)return;
     const masterDuration=masterUrl?+v.duration.toFixed(3):0;
     let duration=masterDuration;
-    const old=node.swapSimple&&masterDuration?{
+    const old=(node.swapSimple&&masterDuration)||linked?{
       auto:node.swapAuto,link:node.swapLink,mode:solo?"单段":"顺序",current:focus||1,
-      shots:simpleShots(masterDuration,presetParamsFor(node,getVideoPreset("h3-swap")).segmentSeconds)
+      shots:(linked?linkedShots(clips,presetParamsFor(node,getVideoPreset("h3-swap")).segmentSeconds):simpleShots(masterDuration,presetParamsFor(node,getVideoPreset("h3-swap")).segmentSeconds))
         .map(s=>({...s,refs:simpleRefs(node).map(r=>r.assetId)}))
     }:clips.length||node.swapPlan?.source===source?.assetId?node.swapPlan:null;
     const shots=old?.shots?.length&&(clips.length||masterDuration)?JSON.parse(JSON.stringify(old.shots)):masterDuration?[swapShot(duration)]:[];
@@ -4766,17 +4802,21 @@
     function describe(){
       if(!source){summary.textContent="请上传或连入一条原视频";return;}
       if(!settings.seconds)return;
-      try{const shots=simpleShots(settings.seconds,+step.value);showShots(shots);
-        summary.textContent=settings.seconds.toFixed(2)+" 秒 · "+shots.length+" 段 · "+(auto.checked?"整批排队，最后合成":"手动逐段，最后合成");}
+      try{const shots=settings.clips?linkedShots(settings.clips,+step.value):simpleShots(settings.seconds,+step.value);showShots(shots);
+        summary.textContent=(settings.clips?"已连入 "+settings.clips.length+" 条 · ":"")+settings.seconds.toFixed(2)+" 秒 · "+shots.length+" 段 · "+(auto.checked?"整批排队，最后合成":"手动逐段，最后合成");}
       catch(e){summary.textContent=e.message;}
     }
-    if(settings.clipId!==source?.assetId){
-      settings.clipId=source?.assetId;settings.seconds=null;
+    const clipSignature=JSON.stringify(source?.inputs||source?.assetId);
+    if(settings.clipId!==clipSignature){
+      settings.clipId=clipSignature;settings.seconds=null;settings.clips=null;
       if(source){
         summary.textContent="读取原片时长…";
-        simpleDuration(source.assetId).then(t=>{
-          if(settings.clipId===source.assetId){settings.seconds=t;describe();}
-        }).catch(e=>{if(settings.clipId===source.assetId)summary.textContent=e.message;});
+        (source.inputs?readSwapClips(source.inputs):simpleDuration(source.assetId)).then(t=>{
+          if(settings.clipId!==clipSignature)return;
+          if(Array.isArray(t)){settings.clips=t;settings.seconds=t.reduce((sum,c)=>sum+c.duration,0);}
+          else settings.seconds=t;
+          describe();
+        }).catch(e=>{if(settings.clipId===clipSignature)summary.textContent=e.message;});
       }
     }
     describe();
@@ -4818,8 +4858,9 @@
     const simple=node.swapSimple;
     const refs=(simple?simpleRefs(node):swapImages(node)).map(r=>r.assetId);
     if(simple&&refs.length>6)throw Error("简单模式最多使用 6 张参考图");
-    const plan=simple?{source:source.assetId,auto:node.swapAuto,link:node.swapLink,
-      name:swapStem(source.name)||"人物替换",shots:simpleShots(await simpleDuration(source.assetId),pp.segmentSeconds)}:node.swapPlan;
+    const linked=simple&&source.inputs?await readSwapClips(source.inputs):null;
+    const plan=simple?{source:source.assetId,clips:linked,auto:node.swapAuto,link:node.swapLink,
+      name:swapStem(source.name)||"人物替换",shots:linked?linkedShots(linked,pp.segmentSeconds):simpleShots(await simpleDuration(source.assetId),pp.segmentSeconds)}:node.swapPlan;
     if(simple)for(const shot of plan.shots)shot.refs=refs;
     if(!plan||plan.source!==source.assetId||!plan.shots?.length)throw Error("请先打开分镜编辑，确认原片和分段后保存");
     const shots=JSON.parse(JSON.stringify(plan.shots));
@@ -5001,7 +5042,7 @@
     }
     const sourceLabel = vq.querySelector("[data-upscale-source]");
     sourceLabel.closest(".vq-row").classList.toggle("hidden", !upscale);
-    sourceLabel.textContent = source?.name || "未选择视频";
+    sourceLabel.textContent = source?.inputs ? "已连入 "+source.inputs.length+" 条视频 · 按连线顺序" : source?.name || "未选择视频";
     sourceLabel.title = sourceLabel.textContent;
     const refs = ark ? arkReferences(node) : (node.videoRefs || []);
     [["image",9],["audio",3],["video",3]].forEach(function (cfg) {
@@ -5536,7 +5577,7 @@
     // 老的浮层先移除，避免重复叠加
     const oldOverlay = stage.querySelector(".prompt-overlay"); if (oldOverlay) oldOverlay.remove();
     // 合并节点：主体显示「生成结果」优先，没有结果显示上传的参考素材
-    const displayId = node.resultAssetId || node.assetId;
+    const displayId = node.resultAssetId || (node.presetId==="h3-swap"?videoUpscaleSource(node)?.assetId:node.assetId);
     const showingResult = !!node.resultAssetId;
     if (!nativeShared && sharedCanvas?.saveOriginal) {
       stage.querySelector(".mobile-save")?.remove();
@@ -7559,7 +7600,7 @@
     const delEdge = document.getElementById("contextDeleteEdge");
     const dl = document.getElementById("contextDownloadMedia"); if (dl) dl.classList.add("hidden-item");
     const co = document.getElementById("contextCopyOriginal"); if (co) co.classList.add("hidden-item");
-    document.getElementById("contextCut").classList.toggle("hidden-item", !!sharedCanvas || !!pendingConnectSource || !cutSources().length);
+    document.getElementById("contextCut").classList.toggle("hidden-item", !!pendingConnectSource || !cutSources().length);
     setContextSelectedDownload(!pendingConnectSource && state.selected.size > 1 ? selectedMediaAssetIds().size : 0);
     if (pendingConnectSource) {
       contextMenu.classList.add("connecting");
@@ -7604,7 +7645,7 @@
     setContextGroup(n?.groupId);
     contextCropImage.classList.toggle("hidden-item", !canCropImage(n));
     contextCaptureFrame.classList.toggle("hidden-item", !canCaptureVideoFrame(n));
-    document.getElementById("contextCut").classList.toggle("hidden-item", !!sharedCanvas || !cutSources(n).length);
+    document.getElementById("contextCut").classList.toggle("hidden-item", !cutSources(n).length);
     setContextSelectedDownload(state.selected.size > 1 ? selectedMediaAssetIds().size : 0);
     const title = document.getElementById("contextMenuTitle");
     const cancel = document.getElementById("contextCancelConnect");

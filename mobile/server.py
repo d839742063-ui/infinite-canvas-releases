@@ -360,6 +360,8 @@ class MobileHandler(CanvasHandler):
         path = self.route
         if path in ("/", "/index.html"):
             self.page()
+        elif path in ("/roughcut.mjs", "/vendor/mediabunny.min.mjs"):
+            self.reply(200, (ROOT / path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         elif path == "/_shared/workspace":
             workspace = self.server.workspace.current
             if self.headers.get("If-None-Match") == f'"{workspace["revision"]}"':
